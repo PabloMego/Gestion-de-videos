@@ -9,6 +9,7 @@ export interface ClientInfo {
   completedCount: number
   referencesCount: number
   hasNotes: boolean
+  avatarUrl?: string
 }
 
 export interface ProjectInfo {
@@ -44,6 +45,8 @@ export interface CompletedVideoInfo {
   sizeBytes?: number
   modifiedAt: number
   videoCount?: number
+  paid?: boolean
+  publication?: import('../../electron/types').VideoPublication
 }
 
 export interface ReferenceFileInfo {

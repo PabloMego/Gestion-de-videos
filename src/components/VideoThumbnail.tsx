@@ -68,7 +68,7 @@ export function VideoThumbnail({ videoPath, alt = 'Miniatura', className, iconCl
   return (
     <div
       className={cn(
-        'flex h-full w-full items-center justify-center bg-[#0E0F12] text-[#525866]',
+        'flex h-full w-full items-center justify-center bg-inset text-[#525866]',
         loading && 'animate-pulse',
         className
       )}

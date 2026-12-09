@@ -89,15 +89,15 @@ export function UploadDriveDialog({
 
         {!uploadedUrl ? (
           <div className="space-y-3">
-            <p className="text-xs text-[#9BA1A6]">
+            <p className="text-xs text-soft">
               El archivo se subirá a tu cuenta de Google Drive y se generará un enlace público de lectura listo para compartir con el cliente.
             </p>
 
             {uploading && (
-              <div className="space-y-1.5 rounded-lg border border-white/[0.06] bg-[#0E0F12] p-3">
+              <div className="space-y-1.5 rounded-lg border border-white/[0.06] bg-inset p-3">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-[#9BA1A6]">{statusText}</span>
-                  <span className="font-mono text-[#EDEDEF]">{progress}%</span>
+                  <span className="text-soft">{statusText}</span>
+                  <span className="font-mono text-foreground">{progress}%</span>
                 </div>
                 <Progress value={progress} />
               </div>

@@ -13,7 +13,7 @@ const ContextMenuContent = React.forwardRef<
     <ContextMenuPrimitive.Content
       ref={ref}
       className={cn(
-        'z-50 min-w-[11rem] overflow-hidden rounded-lg border border-white/[0.1] bg-[#16171C] p-1 text-[#EDEDEF] shadow-xl animate-in fade-in-80',
+        'z-50 min-w-[11rem] overflow-hidden rounded-xl border border-white/[0.1] bg-popover p-1.5 text-foreground shadow-xl animate-in fade-in-80',
         className
       )}
       {...props}

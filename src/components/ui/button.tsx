@@ -4,23 +4,23 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/60 disabled:pointer-events-none disabled:opacity-45',
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50',
   {
     variants: {
       variant: {
-        default: 'bg-blue-600 text-white hover:bg-blue-500 shadow-sm',
-        secondary: 'bg-white/[0.06] text-[#EDEDEF] border border-white/[0.08] hover:bg-white/[0.1]',
-        ghost: 'text-[#9BA1A6] hover:bg-white/[0.06] hover:text-[#EDEDEF]',
+        default: 'bg-primary text-primary-foreground hover:bg-[#e1f7ad]',
+        secondary: 'bg-white/[0.06] text-foreground border border-white/[0.08] hover:bg-white/[0.1]',
+        ghost: 'text-soft hover:bg-white/[0.06] hover:text-foreground',
         destructive: 'bg-red-500/15 text-red-400 border border-red-500/25 hover:bg-red-500/25',
-        outline: 'border border-white/[0.1] bg-transparent text-[#EDEDEF] hover:bg-white/[0.05]',
-        youtube: 'bg-red-600/90 text-white hover:bg-red-500',
-        drive: 'bg-emerald-600/90 text-white hover:bg-emerald-500',
+        outline: 'border border-white/[0.1] bg-transparent text-foreground hover:bg-white/[0.05]',
+        youtube: 'border border-red-400/20 bg-red-400/10 text-red-200 hover:bg-red-400/20',
+        drive: 'border border-emerald-400/20 bg-emerald-400/10 text-emerald-200 hover:bg-emerald-400/20',
       },
       size: {
-        default: 'h-8 px-3 py-1.5',
-        sm: 'h-7 px-2.5 text-xs',
-        lg: 'h-9 px-4 text-sm',
-        icon: 'h-8 w-8',
+        default: 'min-h-9 px-3 py-1.5',
+        sm: 'h-8 px-2.5 text-xs',
+        lg: 'h-10 px-4 text-sm',
+        icon: 'h-9 w-9',
       },
     },
     defaultVariants: {

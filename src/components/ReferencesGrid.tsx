@@ -83,7 +83,7 @@ export function ReferencesGrid({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="text-xs text-[#9BA1A6]">
+        <div className="text-xs text-soft">
           {items.length} {items.length === 1 ? 'archivo' : 'archivos'} de referencia
         </div>
         <div className="flex items-center gap-2">
@@ -101,14 +101,14 @@ export function ReferencesGrid({
       {loading ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-56 animate-pulse rounded-lg border border-white/[0.06] bg-[#16171B]" />
+            <div key={i} className="h-56 animate-pulse rounded-lg border border-white/[0.06] bg-surface" />
           ))}
         </div>
       ) : items.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-white/[0.08] bg-[#111215] py-14 text-center">
+        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-white/[0.08] bg-inset py-14 text-center">
           <ImageIcon className="mb-2.5 h-8 w-8 text-[#525866]" />
-          <p className="text-xs font-medium text-[#9BA1A6]">{emptyMessage}</p>
-          <p className="mt-1 text-[11px] text-[#6B7280]">
+          <p className="text-xs font-medium text-soft">{emptyMessage}</p>
+          <p className="mt-1 text-[11px] text-dim">
             Puedes añadir imágenes (.jpg, .png) o vídeos (.mp4, .mov, .avi, .mkv)
           </p>
         </div>
@@ -117,12 +117,12 @@ export function ReferencesGrid({
           {items.map((item) => (
             <div
               key={item.filePath}
-              className="group flex flex-col overflow-hidden rounded-lg border border-white/[0.08] bg-[#16171B] transition-colors hover:border-white/[0.16]"
+              className="group flex flex-col overflow-hidden rounded-lg border border-white/[0.08] bg-surface transition-colors hover:border-white/[0.16]"
             >
               <button
                 type="button"
                 onClick={() => window.konoApi.openFile(item.filePath)}
-                className="relative aspect-video w-full overflow-hidden bg-[#0E0F12]"
+                className="relative aspect-video w-full overflow-hidden bg-inset"
               >
                 {item.isVideo ? (
                   <VideoThumbnail videoPath={item.filePath} alt={item.fileName} />
@@ -144,10 +144,10 @@ export function ReferencesGrid({
 
               <div className="flex flex-1 flex-col justify-between gap-2.5 p-3">
                 <div>
-                  <p className="truncate text-xs font-medium text-[#EDEDEF]" title={item.fileName}>
+                  <p className="truncate text-xs font-medium text-foreground" title={item.fileName}>
                     {item.fileName}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-[#6B7280]">
+                  <p className="mt-0.5 text-[11px] text-dim">
                     {item.isVideo ? 'Vídeo' : 'Imagen'} · {formatBytes(item.sizeBytes)}
                   </p>
                 </div>

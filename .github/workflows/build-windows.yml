@@ -1,0 +1,63 @@
+name: Windows build
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kono-windows-release
+  cancel-in-progress: false
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Set build version
+        run: |
+          $base = (Get-Content package.json -Raw | ConvertFrom-Json).version.Split('.')
+          $patch = [int]$base[2] + [int]$env:GITHUB_RUN_NUMBER - 1
+          $version = "$($base[0]).$($base[1]).$patch"
+          if ($version -ne ($base -join '.')) {
+            npm version $version --no-git-tag-version
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          "KONO_VERSION=$version" >> $env:GITHUB_ENV
+      - run: npm run dist -- --publish never
+      - name: Prepare update manifest
+        run: |
+          $installer = Get-Item "release/Kono-Workspace-Setup-$env:KONO_VERSION.exe"
+          @{
+            version = $env:KONO_VERSION
+            sha512 = (Get-FileHash $installer.FullName -Algorithm SHA512).Hash.ToLowerInvariant()
+            size = $installer.Length
+          } | ConvertTo-Json | Set-Content release/kono-update.json -Encoding utf8NoBOM
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kono-Workspace-${{ github.run_number }}
+          path: |
+            release/*-Setup-*.exe
+            release/kono-update.json
+          if-no-files-found: error
+      - name: Publish update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "v$env:KONO_VERSION"
+          $existing = gh release view $tag --json tagName 2>$null
+          if ($existing) { exit 0 }
+          $latestTag = gh release view --json tagName --jq .tagName 2>$null
+          $markLatest = 'true'
+          if ($latestTag -match '^v\d+\.\d+\.\d+$' -and [version]$latestTag.Substring(1) -gt [version]$env:KONO_VERSION) {
+            $markLatest = 'false'
+          }
+          gh release create $tag "release/Kono-Workspace-Setup-$env:KONO_VERSION.exe" release/kono-update.json --target $env:GITHUB_SHA --title "Kono Workspace $tag" --generate-notes "--latest=$markLatest"
+          exit $LASTEXITCODE

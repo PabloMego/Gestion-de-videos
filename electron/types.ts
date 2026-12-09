@@ -9,6 +9,7 @@ export interface ClientInfo {
   completedCount: number
   referencesCount: number
   hasNotes: boolean
+  avatarUrl?: string
 }
 
 export interface ProjectInfo {
@@ -44,7 +45,29 @@ export interface CompletedVideoInfo {
   sizeBytes?: number
   modifiedAt: number
   videoCount?: number
+  paid?: boolean
+  publication?: VideoPublication
 }
+
+export interface VideoPublication {
+  youtubeTitle: string
+  thumbnailPath: string | null
+}
+
+export type VideoTaskStatus = 'todo' | 'doing' | 'done'
+
+export interface VideoTask {
+  id: string
+  title: string
+  notes: string
+  status: VideoTaskStatus
+}
+
+export type VideoTaskChange =
+  | { type: 'add'; title: string; notes: string; status: VideoTaskStatus }
+  | ({ type: 'edit' } & VideoTask)
+  | { type: 'move'; id: string; status: VideoTaskStatus }
+  | { type: 'remove'; id: string }
 
 export interface ReferenceFileInfo {
   fileName: string
@@ -99,4 +122,15 @@ export interface UploadResult {
   success: boolean
   url?: string
   error?: string
+}
+export type ClientPlatform = 'youtube' | 'twitch' | 'tiktok' | 'instagram'
+export type ClientAvatarSource = ClientPlatform | 'auto' | 'initials'
+export type ClientLinks = Record<ClientPlatform, string> & { avatarSource: ClientAvatarSource }
+
+export interface ClientSetup {
+  links: ClientLinks
+  order:
+    | { type: 'none' }
+    | { type: 'single'; title: string; paid: boolean }
+    | { type: 'pack'; total: number; paid: boolean }
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
   ExternalLink,
@@ -6,6 +6,7 @@ import {
   FolderOpen,
   HardDriveUpload,
   Image as ImageIcon,
+  ListTodo,
   MoreVertical,
   Play,
   Save,
@@ -25,6 +26,8 @@ import {
 } from '@/components/ui/select'
 import { ReferencesGrid } from '@/components/ReferencesGrid'
 import { VideoThumbnail } from '@/components/VideoThumbnail'
+import { VideoTaskBoard } from '@/components/VideoTaskBoard'
+import { ClientAvatar } from '@/components/ClientAvatar'
 import { UploadDriveDialog } from '@/components/modals/UploadDriveDialog'
 import { UploadYouTubeDialog } from '@/components/modals/UploadYouTubeDialog'
 import { formatBytes, formatDuration, mediaUrl } from '@/lib/utils'
@@ -33,6 +36,7 @@ import type { ProjectStatus, VideoFileInfo } from '@/types/workspace'
 interface ProjectPageViewProps {
   clientFolder: string
   clientDisplayName: string
+  clientAvatarUrl?: string
   projectFolder: string
   projectPath: string
   status: ProjectStatus
@@ -42,7 +46,9 @@ interface ProjectPageViewProps {
 }
 
 export function ProjectPageView({
+  clientFolder,
   clientDisplayName,
+  clientAvatarUrl,
   projectFolder,
   projectPath,
   status,
@@ -55,6 +61,11 @@ export function ProjectPageView({
   const [thumbnailPath, setThumbnailPath] = useState<string | null>(null)
   const [paid, setPaid] = useState(false)
   const [savingMeta, setSavingMeta] = useState(false)
+  const page = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    page.current?.closest('main')?.scrollTo({ top: 0 })
+  }, [projectPath])
 
   const [normalVideos, setNormalVideos] = useState<VideoFileInfo[]>([])
   const [watermarkVideos, setWatermarkVideos] = useState<VideoFileInfo[]>([])
@@ -146,12 +157,12 @@ export function ProjectPageView({
   const renderVideoCard = (video: VideoFileInfo) => (
     <div
       key={video.filePath}
-      className="flex flex-col overflow-hidden rounded-lg border border-white/[0.08] bg-[#16171B] transition-colors hover:border-white/[0.16]"
+      className="flex flex-col overflow-hidden rounded-lg border border-white/[0.08] bg-surface transition-colors hover:border-white/[0.16]"
     >
       <button
         type="button"
         onClick={() => window.konoApi.openFile(video.filePath)}
-        className="group relative aspect-video w-full overflow-hidden bg-[#0E0F12]"
+        className="group relative aspect-video w-full overflow-hidden bg-inset"
       >
         <VideoThumbnail videoPath={video.filePath} alt={video.fileName} />
         <div className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition-all group-hover:bg-black/35 group-hover:opacity-100">
@@ -161,7 +172,7 @@ export function ProjectPageView({
           </span>
         </div>
         {(video.durationSeconds || video.resolution) && (
-          <div className="absolute bottom-2 right-2 flex items-center gap-1.5 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[10px] text-[#EDEDEF]">
+          <div className="absolute bottom-2 right-2 flex items-center gap-1.5 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[10px] text-foreground">
             {video.resolution && <span>{video.resolution}</span>}
             {video.durationSeconds ? <span>{formatDuration(video.durationSeconds)}</span> : null}
           </div>
@@ -170,10 +181,10 @@ export function ProjectPageView({
 
       <div className="flex flex-col gap-2.5 p-3">
         <div>
-          <p className="truncate text-xs font-medium text-[#EDEDEF]" title={video.fileName}>
+          <p className="truncate text-xs font-medium text-foreground" title={video.fileName}>
             {video.fileName}
           </p>
-          <p className="mt-0.5 text-[11px] text-[#6B7280]">{formatBytes(video.sizeBytes)}</p>
+          <p className="mt-0.5 text-[11px] text-dim">{formatBytes(video.sizeBytes)}</p>
         </div>
 
         <div className="grid grid-cols-3 gap-1.5">
@@ -195,18 +206,18 @@ export function ProjectPageView({
   )
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8 p-6">
-      {/* Notion-style Top Breadcrumb & Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] pb-4">
-        <div className="flex items-center gap-2 text-xs text-[#9BA1A6]">
+    <div ref={page} className="workspace-page max-w-[1240px] space-y-6">
+      <header className="space-y-4">
+        <div className="flex items-center gap-2 text-xs text-soft">
           <Button size="sm" variant="ghost" onClick={onBack} className="h-7 px-2">
             <ArrowLeft className="h-3.5 w-3.5" />
             {clientDisplayName}
           </Button>
           <span>/</span>
-          <span className="font-medium text-[#EDEDEF]">{projectFolder}</span>
+          <span>Proyecto de vídeo</span>
         </div>
 
+        <h1 className="workspace-heading break-words" title={projectPath}>{projectFolder}</h1>
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -214,14 +225,14 @@ export function ProjectPageView({
             className={
               paid
                 ? 'h-7 rounded-md border border-emerald-500/30 bg-emerald-500/15 px-2.5 text-xs font-medium text-emerald-300 transition-colors hover:bg-emerald-500/25'
-                : 'h-7 rounded-md border border-white/[0.1] bg-white/[0.04] px-2.5 text-xs font-medium text-[#9BA1A6] transition-colors hover:bg-white/[0.08] hover:text-[#EDEDEF]'
+                : 'h-7 rounded-md border border-white/[0.1] bg-white/[0.04] px-2.5 text-xs font-medium text-soft transition-colors hover:bg-white/[0.08] hover:text-foreground'
             }
           >
             {paid ? 'Pagado' : 'Sin pagar'}
           </button>
 
           <Select value={status} onValueChange={(v) => onChangeStatus(v as ProjectStatus)}>
-            <SelectTrigger className="w-[130px]">
+            <SelectTrigger aria-label="Estado del proyecto" className="w-[130px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -253,28 +264,42 @@ export function ProjectPageView({
             YT Studio
           </Button>
         </div>
-      </div>
+      </header>
 
-      {/* Notion-style Page Title */}
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-[#EDEDEF]">{projectFolder}</h1>
-        <p className="mt-1 font-mono text-[11px] text-[#6B7280]">{projectPath}</p>
-      </div>
+      <nav aria-label="Secciones del vídeo" className="sticky top-0 z-10 flex flex-wrap gap-1.5 rounded-xl border border-white/[0.08] bg-inset/95 p-1.5 shadow-sm backdrop-blur-md">
+        {[
+          { id: 'publicacion', label: 'Publicación', icon: ImageIcon },
+          { id: 'tareas', label: 'Tareas', icon: ListTodo },
+          { id: 'renders', label: 'Renders', icon: Film },
+          { id: 'referencias', label: 'Referencias', icon: FolderOpen },
+        ].map(({ id, label, icon: Icon }) => (
+          <Button
+            key={id}
+            size="sm"
+            variant="ghost"
+            onClick={() => document.getElementById(`video-${id}`)?.scrollIntoView({ block: 'start' })}
+          >
+            <Icon className="h-4 w-4 text-primary" />
+            {label}
+          </Button>
+        ))}
+      </nav>
 
       {/* Título, Miniatura y Preview de YouTube */}
-      <section className="grid grid-cols-1 gap-6 rounded-xl border border-white/[0.08] bg-[#141519] p-5 lg:grid-cols-12">
-        <div className="space-y-4 lg:col-span-6">
+      <section id="video-publicacion" className="workspace-panel grid scroll-mt-14 grid-cols-1 items-start gap-5 p-4 sm:p-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:grid-rows-[auto_1fr]">
+        <div className="min-w-0 space-y-4 rounded-xl border border-white/[0.07] bg-inset p-4">
           <div>
-            <h2 className="text-sm font-semibold text-[#EDEDEF]">Publicación en YouTube</h2>
-            <p className="mt-0.5 text-xs text-[#9BA1A6]">
+            <h2 className="text-sm font-semibold text-foreground">Publicación en YouTube</h2>
+            <p className="mt-0.5 text-xs text-soft">
               Define el título y la miniatura para previsualizar cómo se verá en YouTube.
             </p>
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-[#9BA1A6]">Título del vídeo</label>
+            <label htmlFor="youtube-video-title" className="text-xs font-medium text-soft">Título del vídeo</label>
             <div className="flex items-center gap-2">
               <Input
+                id="youtube-video-title"
                 value={youtubeTitle}
                 onChange={(e) => setYoutubeTitle(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleSaveTitle()}
@@ -288,7 +313,7 @@ export function ProjectPageView({
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-[#9BA1A6]">Miniatura</label>
+            <label className="text-xs font-medium text-soft">Miniatura</label>
             <div className="flex flex-wrap items-center gap-2">
               <Button size="sm" variant="secondary" onClick={handleSelectThumbnail}>
                 <ImageIcon className="h-3.5 w-3.5" />
@@ -304,61 +329,66 @@ export function ProjectPageView({
           </div>
         </div>
 
-        {/* YouTube Preview Card */}
-        <div className="space-y-2 lg:col-span-6">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
-            Vista previa de YouTube
-          </span>
-          <div className="rounded-xl bg-[#0F0F0F] p-3">
-            <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-[#1A1A1A]">
-              {thumbnailPath ? (
-                <img
-                  src={mediaUrl(thumbnailPath)}
-                  alt="Miniatura YouTube"
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <VideoThumbnail videoPath={primaryVideo?.filePath || null} alt={youtubeTitle} />
-              )}
-              <span className="absolute bottom-2 right-2 rounded-[4px] bg-black/80 px-1.5 py-0.5 font-sans text-[12px] font-semibold leading-none tracking-tight text-white">
-                {primaryVideo?.durationSeconds
-                  ? formatDuration(primaryVideo.durationSeconds)
-                  : '0:00'}
-              </span>
-            </div>
+        {(['compacta', 'grande'] as const).map((size) => (
+          <div key={size} className={size === 'grande' ? 'min-w-0 space-y-2 lg:col-start-2 lg:row-start-1 lg:row-span-2' : 'min-w-0 space-y-2 lg:col-start-1 lg:row-start-2'}>
+            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-soft">
+              Vista previa de YouTube · {size}
+            </h3>
+            <div className={size === 'grande' ? 'w-full rounded-xl border border-white/[0.08] bg-[#0F0F0F] p-2.5 shadow-lg shadow-black/20' : 'max-w-[226px] rounded-xl border border-white/[0.08] bg-[#0F0F0F] p-2'}>
+              <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-[#1A1A1A]">
+                {thumbnailPath ? (
+                  <img
+                    src={mediaUrl(thumbnailPath)}
+                    alt="Miniatura YouTube"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <VideoThumbnail videoPath={primaryVideo?.filePath || null} alt={youtubeTitle} />
+                )}
+                {!!primaryVideo?.durationSeconds && (
+                  <span className="absolute bottom-1.5 right-1.5 rounded-[4px] bg-black/85 px-1 py-0.5 font-sans text-[11px] font-semibold leading-none tracking-tight text-white">
+                    {formatDuration(primaryVideo.durationSeconds)}
+                  </span>
+                )}
+              </div>
 
-            <div className="mt-3 flex items-start gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-600/25 text-xs font-bold text-blue-300">
-                {clientDisplayName.slice(0, 2).toUpperCase()}
+              <div className="mt-2 flex items-start gap-2">
+                {size === 'grande' && (
+                  <ClientAvatar name={clientDisplayName} url={clientAvatarUrl} className="h-9 w-9 rounded-full text-sm" />
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className={size === 'grande' ? 'line-clamp-2 break-words text-base font-semibold leading-snug text-[#F1F1F1]' : 'line-clamp-2 break-words text-[13px] font-semibold leading-[1.3] text-[#F1F1F1]'}>
+                    {youtubeTitle.trim() || projectFolder}
+                  </p>
+                  <p className={size === 'grande' ? 'mt-0.5 break-words text-sm text-[#AAAAAA]' : 'mt-1 break-words text-[11px] text-[#AAAAAA]'}>
+                    {clientDisplayName}
+                  </p>
+                </div>
+                <MoreVertical className="mt-0.5 h-4 w-4 shrink-0 text-[#AAAAAA]" />
               </div>
-              <div className="min-w-0 flex-1">
-                <p className="line-clamp-2 text-[15px] font-semibold leading-[1.35] text-[#F1F1F1]">
-                  {youtubeTitle.trim() || projectFolder}
-                </p>
-                <p className="mt-1 text-[13px] text-[#AAAAAA]">
-                  {clientDisplayName} · 9,4 K visualizaciones · hace 2 h
-                </p>
-              </div>
-              <MoreVertical className="mt-0.5 h-5 w-5 shrink-0 text-[#AAAAAA]" />
             </div>
           </div>
-        </div>
+        ))}
       </section>
 
+      <div id="video-tareas" className="scroll-mt-14">
+        <VideoTaskBoard key={projectPath} folderName={clientFolder} itemPath={projectPath} />
+      </div>
+
       {/* Vídeos Renderizados */}
-      <section className="space-y-3">
+      <section id="video-renders" className="scroll-mt-14 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-[#EDEDEF]">Vídeos renderizados</h2>
-          <span className="text-xs text-[#6B7280]">
-            Carpetas: <code className="font-mono text-[#9BA1A6]">Renders/Sin marca de agua</code> y{' '}
-            <code className="font-mono text-[#9BA1A6]">Renders/Con marca de agua</code>
+          <h2 className="text-sm font-semibold text-foreground">Vídeos renderizados</h2>
+          <span className="text-xs text-dim">
+            Carpetas: <code className="font-mono text-soft">Renders/Sin marca de agua</code> y{' '}
+            <code className="font-mono text-soft">Renders/Con marca de agua</code>
           </span>
         </div>
 
         {loadingVideos ? (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="h-56 animate-pulse rounded-lg bg-[#141519]" />
-            <div className="h-56 animate-pulse rounded-lg bg-[#141519]" />
+            <div className="h-56 animate-pulse rounded-lg bg-surface" />
+            <div className="h-56 animate-pulse rounded-lg bg-surface" />
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -370,8 +400,8 @@ export function ProjectPageView({
                     <Film className="h-3.5 w-3.5" />
                   </div>
                   <div>
-                    <h3 className="text-xs font-semibold text-[#EDEDEF]">Sin marca de agua</h3>
-                    <p className="text-[11px] text-[#6B7280]">{normalVideos.length} archivo(s)</p>
+                    <h3 className="text-xs font-semibold text-foreground">Sin marca de agua</h3>
+                    <p className="text-[11px] text-dim">{normalVideos.length} archivo(s)</p>
                   </div>
                 </div>
                 <Button
@@ -386,7 +416,7 @@ export function ProjectPageView({
               </div>
               {normalVideos.length === 0 ? (
                 <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-white/[0.08] bg-[#0D0E12] py-10 text-center">
-                  <p className="text-xs text-[#6B7280]">No hay vídeos en Sin marca de agua</p>
+                  <p className="text-xs text-dim">No hay vídeos en Sin marca de agua</p>
                   <Button
                     size="sm"
                     variant="ghost"
@@ -410,8 +440,8 @@ export function ProjectPageView({
                     <ShieldAlert className="h-3.5 w-3.5" />
                   </div>
                   <div>
-                    <h3 className="text-xs font-semibold text-[#EDEDEF]">Con marca de agua</h3>
-                    <p className="text-[11px] text-[#6B7280]">{watermarkVideos.length} archivo(s)</p>
+                    <h3 className="text-xs font-semibold text-foreground">Con marca de agua</h3>
+                    <p className="text-[11px] text-dim">{watermarkVideos.length} archivo(s)</p>
                   </div>
                 </div>
                 <Button
@@ -426,7 +456,7 @@ export function ProjectPageView({
               </div>
               {watermarkVideos.length === 0 ? (
                 <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-amber-500/15 bg-[#0E0D0C] py-10 text-center">
-                  <p className="text-xs text-[#6B7280]">No hay vídeos en Con marca de agua</p>
+                  <p className="text-xs text-dim">No hay vídeos en Con marca de agua</p>
                   <Button
                     size="sm"
                     variant="ghost"
@@ -446,8 +476,8 @@ export function ProjectPageView({
       </section>
 
       {/* Referencias del Proyecto */}
-      <section className="space-y-3 border-t border-white/[0.06] pt-6">
-        <h2 className="text-sm font-semibold text-[#EDEDEF]">Referencias del proyecto</h2>
+      <section id="video-referencias" className="scroll-mt-14 space-y-3 border-t border-white/[0.06] pt-6">
+        <h2 className="text-sm font-semibold text-foreground">Referencias del proyecto</h2>
         <ReferencesGrid
           targetDir={projectPath}
           emptyMessage="No hay referencias para este proyecto"

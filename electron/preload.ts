@@ -2,6 +2,11 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type {
   AppSettings,
   ClientInfo,
+  ClientLinks,
+  ClientSetup,
+  VideoPublication,
+  VideoTask,
+  VideoTaskChange,
   CompletedVideoInfo,
   GlobalSummaryItem,
   GoogleAuthStatus,
@@ -17,9 +22,11 @@ import type {
 export interface KonoApi {
   // Clients
   listClients: () => Promise<ClientInfo[]>
-  createClient: (name: string) => Promise<ClientInfo>
+  createClient: (name: string, setup?: ClientSetup) => Promise<ClientInfo>
   renameClient: (oldFolderName: string, newName: string) => Promise<ClientInfo>
   deleteClient: (folderName: string) => Promise<void>
+  getClientLinks: (folderName: string) => Promise<ClientLinks>
+  saveClientLinks: (folderName: string, links: ClientLinks) => Promise<ClientLinks>
 
   // Projects
   listProjects: (clientFolder: string) => Promise<{ pending: ProjectInfo[]; completed: CompletedVideoInfo[] }>
@@ -63,6 +70,10 @@ export interface KonoApi {
     meta: { youtubeTitle?: string; thumbnailPath?: string | null; paid?: boolean }
   ) => Promise<{ youtubeTitle: string; thumbnailPath: string | null; paid?: boolean }>
   selectProjectThumbnail: (projectPath: string) => Promise<string | null>
+  pickCompletedThumbnail: () => Promise<string | null>
+  getVideoTasks: (folder: string, item: string) => Promise<VideoTask[]>
+  changeVideoTask: (folder: string, item: string, change: VideoTaskChange) => Promise<VideoTask[]>
+  saveCompletedPublication: (clientFolder: string, itemPath: string, title: string, thumbnail?: string | null) => Promise<VideoPublication>
 
   // Client Pack
   getClientPack: (clientFolder: string) => Promise<{ total: number; completed: number; paid?: boolean }>
@@ -112,12 +123,13 @@ export interface KonoApi {
 
   // Events
   onWorkspaceChanged: (callback: () => void) => () => void
+  onUpdateDownloaded: (callback: (version: string) => void) => () => void
   onUploadProgress: (callback: (evt: UploadProgressEvent) => void) => () => void
 }
 
 const api: KonoApi = {
   listClients: () => ipcRenderer.invoke('clients:list'),
-  createClient: (name) => ipcRenderer.invoke('clients:create', name),
+  createClient: (name, setup) => ipcRenderer.invoke('clients:create', name, setup),
   renameClient: (oldFolderName, newName) => ipcRenderer.invoke('clients:rename', oldFolderName, newName),
   deleteClient: (folderName) => ipcRenderer.invoke('clients:delete', folderName),
 
@@ -150,8 +162,14 @@ const api: KonoApi = {
   getProjectMeta: (projectPath) => ipcRenderer.invoke('projectMeta:get', projectPath),
   saveProjectMeta: (projectPath, meta) => ipcRenderer.invoke('projectMeta:save', projectPath, meta),
   selectProjectThumbnail: (projectPath) => ipcRenderer.invoke('projectMeta:selectThumbnail', projectPath),
+  pickCompletedThumbnail: () => ipcRenderer.invoke('completed:pickThumbnail'),
+  getVideoTasks: (folder, item) => ipcRenderer.invoke('videoTasks:list', folder, item),
+  changeVideoTask: (folder, item, change) => ipcRenderer.invoke('videoTasks:change', folder, item, change),
+  saveCompletedPublication: (folder, item, title, thumbnail) => ipcRenderer.invoke('completed:savePublication', folder, item, title, thumbnail),
 
   getClientPack: (clientFolder) => ipcRenderer.invoke('pack:get', clientFolder),
+  getClientLinks: (clientFolder) => ipcRenderer.invoke('clientLinks:get', clientFolder),
+  saveClientLinks: (clientFolder, links) => ipcRenderer.invoke('clientLinks:save', clientFolder, links),
   saveClientPack: (clientFolder, pack) => ipcRenderer.invoke('pack:save', clientFolder, pack),
 
   openInExplorer: (targetPath) => ipcRenderer.invoke('shell:openExplorer', targetPath),
@@ -183,6 +201,11 @@ const api: KonoApi = {
     const listener = () => callback()
     ipcRenderer.on('workspace:changed', listener)
     return () => ipcRenderer.removeListener('workspace:changed', listener)
+  },
+  onUpdateDownloaded: (callback) => {
+    const listener = (_event: Electron.IpcRendererEvent, version: string) => callback(version)
+    ipcRenderer.on('updates:downloaded', listener)
+    return () => ipcRenderer.removeListener('updates:downloaded', listener)
   },
   onUploadProgress: (callback) => {
     const listener = (_event: Electron.IpcRendererEvent, data: UploadProgressEvent) => callback(data)

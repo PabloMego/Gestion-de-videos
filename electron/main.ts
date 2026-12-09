@@ -3,6 +3,8 @@ import path from 'path'
 import fs from 'fs'
 import { pathToFileURL } from 'url'
 import chokidar, { FSWatcher } from 'chokidar'
+import { startAppUpdates } from './appUpdates'
+import { refreshClientAvatar } from './clientAvatar'
 import {
   getAppSettings,
   getDb,
@@ -21,17 +23,20 @@ import {
 import {
   addReferences,
   createClient,
+  changeVideoTask,
   createProject,
   deleteClient,
   deleteCompletedItem,
   deleteProject,
   deleteReference,
   getClientNotes,
+  getClientLinks,
   getClientPack,
   getClientsRoot,
   getGlobalSummary,
   getMotionGraphics,
   getProjectMeta,
+  getVideoTasks,
   importCompletedVideos,
   listClients,
   listProjects,
@@ -40,16 +45,19 @@ import {
   renameClient,
   restoreProjectToPending,
   saveClientNotes,
+  saveClientLinks,
+  saveCompletedPublication,
   saveClientPack,
   saveMotionGraphicsDescription,
   saveProjectMeta,
   setProjectStatus,
 } from './workspaceFs'
-import type { AppSettings, PomodoroStats, ProjectStatus } from './types'
+import type { AppSettings, ClientLinks, ClientSetup, PomodoroStats, ProjectStatus, VideoTaskChange } from './types'
 
 let mainWindow: BrowserWindow | null = null
 let watcher: FSWatcher | null = null
 let watchDebounce: NodeJS.Timeout | null = null
+let workspaceMutation = Promise.resolve()
 
 // Register custom protocol for safe local image/video loading
 protocol.registerSchemesAsPrivileged([
@@ -80,7 +88,8 @@ function startWorkspaceWatcher(): void {
     },
   })
 
-  const notify = () => {
+  const notify = (changedPath?: string) => {
+    if (changedPath && /^tareas\.json(?:\..+\.tmp)?$/.test(path.basename(changedPath))) return
     if (watchDebounce) clearTimeout(watchDebounce)
     watchDebounce = setTimeout(() => {
       if (mainWindow && !mainWindow.isDestroyed()) {
@@ -93,11 +102,30 @@ function startWorkspaceWatcher(): void {
   watcher.on('unlink', notify)
   watcher.on('addDir', notify)
   watcher.on('unlinkDir', notify)
+  watcher.on('error', (error) => console.error('Error al vigilar la carpeta de clientes:', error))
   watcher.on('change', (filePath) => {
-    if (filePath.endsWith('estados.json') || filePath.endsWith('notas.txt')) {
+    if (['estados.json', 'notas.txt', 'enlaces.json', 'avatar-youtube.json'].includes(path.basename(filePath))) {
       notify()
     }
   })
+}
+
+function pauseWatcherWhile<T>(fn: () => Promise<T> | T): Promise<T> {
+  const operation = workspaceMutation.then(async () => {
+    if (watchDebounce) clearTimeout(watchDebounce)
+    if (watcher) {
+      const currentWatcher = watcher
+      watcher = null
+      await currentWatcher.close()
+    }
+    try {
+      return await fn()
+    } finally {
+      if (mainWindow && !watcher) startWorkspaceWatcher()
+    }
+  })
+  workspaceMutation = operation.then(() => {}, () => {})
+  return operation
 }
 
 function getIconPath(): string | undefined {
@@ -146,11 +174,15 @@ function createWindow(): void {
 function registerIpcHandlers(): void {
   // Clients
   ipcMain.handle('clients:list', () => listClients())
-  ipcMain.handle('clients:create', (_e, name: string) => createClient(name))
-  ipcMain.handle('clients:rename', (_e, oldFolderName: string, newName: string) =>
-    renameClient(oldFolderName, newName)
+  ipcMain.handle('clients:create', (_e, name: string, setup?: ClientSetup) =>
+    workspaceMutation.then(() => createClient(name, setup))
   )
-  ipcMain.handle('clients:delete', (_e, folderName: string) => deleteClient(folderName))
+  ipcMain.handle('clients:rename', (_e, oldFolderName: string, newName: string) =>
+    pauseWatcherWhile(() => renameClient(oldFolderName, newName))
+  )
+  ipcMain.handle('clients:delete', (_e, folderName: string) =>
+    pauseWatcherWhile(() => deleteClient(folderName))
+  )
 
   // Projects
   ipcMain.handle('projects:list', (_e, clientFolder: string) => listProjects(clientFolder))
@@ -170,18 +202,18 @@ function registerIpcHandlers(): void {
   ipcMain.handle(
     'projects:setStatus',
     (_e, clientFolder: string, projectFolder: string, status: ProjectStatus) =>
-      setProjectStatus(clientFolder, projectFolder, status)
+      pauseWatcherWhile(() => setProjectStatus(clientFolder, projectFolder, status))
   )
   ipcMain.handle('projects:restore', (_e, clientFolder: string, projectFolder: string) =>
-    restoreProjectToPending(clientFolder, projectFolder)
+    pauseWatcherWhile(() => restoreProjectToPending(clientFolder, projectFolder))
   )
   ipcMain.handle('projects:delete', (_e, clientFolder: string, projectFolder: string) =>
-    deleteProject(clientFolder, projectFolder)
+    pauseWatcherWhile(() => deleteProject(clientFolder, projectFolder))
   )
   ipcMain.handle(
     'projects:deleteCompletedItem',
     (_e, clientFolder: string, itemPath: string, itemName: string) =>
-      deleteCompletedItem(clientFolder, itemPath, itemName)
+      pauseWatcherWhile(() => deleteCompletedItem(clientFolder, itemPath, itemName))
   )
 
   // Videos & Thumbnails
@@ -222,12 +254,18 @@ function registerIpcHandlers(): void {
 
   // Project Page Meta
   ipcMain.handle('projectMeta:get', (_e, projectPath: string) => getProjectMeta(projectPath))
+  ipcMain.handle('videoTasks:list', (_e, clientFolder: string, itemPath: string) =>
+    workspaceMutation.then(() => getVideoTasks(clientFolder, itemPath))
+  )
+  ipcMain.handle('videoTasks:change', (_e, clientFolder: string, itemPath: string, change: VideoTaskChange) =>
+    workspaceMutation.then(() => changeVideoTask(clientFolder, itemPath, change))
+  )
   ipcMain.handle(
     'projectMeta:save',
     (_e, projectPath: string, meta: { youtubeTitle?: string; thumbnailPath?: string | null; paid?: boolean }) =>
       saveProjectMeta(projectPath, meta)
   )
-  ipcMain.handle('projectMeta:selectThumbnail', async (_e, projectPath: string) => {
+  const pickThumbnail = async (): Promise<string | null> => {
     if (!mainWindow) return null
     const res = await dialog.showOpenDialog(mainWindow, {
       title: 'Seleccionar miniatura del vídeo',
@@ -235,13 +273,41 @@ function registerIpcHandlers(): void {
       filters: [{ name: 'Imágenes', extensions: ['jpg', 'jpeg', 'png', 'webp'] }],
     })
     if (res.canceled || res.filePaths.length === 0) return null
-    const src = res.filePaths[0]
+    return res.filePaths[0]
+  }
+  ipcMain.handle('projectMeta:selectThumbnail', async (_e, projectPath: string) => {
+    const src = await pickThumbnail()
+    if (!src) return null
     const ext = path.extname(src) || '.png'
     const dest = path.join(projectPath, `miniatura${ext}`)
     fs.copyFileSync(src, dest)
     saveProjectMeta(projectPath, { thumbnailPath: dest })
     return dest
   })
+  ipcMain.handle('completed:pickThumbnail', () => pickThumbnail())
+  ipcMain.handle(
+    'completed:savePublication',
+    (_e, clientFolder: string, itemPath: string, title: string, thumbnail?: string | null) =>
+      workspaceMutation.then(() => saveCompletedPublication(clientFolder, itemPath, title, thumbnail))
+  )
+
+  const loadAvatar = (clientFolder: string) => {
+    void refreshClientAvatar(clientFolder).then((updated) => {
+      if (updated && mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('workspace:changed')
+    }).catch(() => {})
+  }
+  ipcMain.handle('clientLinks:get', (_e, clientFolder: string) => {
+    const links = getClientLinks(clientFolder)
+    loadAvatar(clientFolder)
+    return links
+  })
+  ipcMain.handle('clientLinks:save', (_e, clientFolder: string, links: ClientLinks) =>
+    workspaceMutation.then(() => {
+      const saved = saveClientLinks(clientFolder, links)
+      loadAvatar(clientFolder)
+      return saved
+    })
+  )
 
   // Client Pack
   ipcMain.handle('pack:get', (_e, clientFolder: string) => getClientPack(clientFolder))
@@ -266,7 +332,13 @@ function registerIpcHandlers(): void {
       throw new Error('El archivo no existe.')
     }
   })
-  ipcMain.handle('shell:openExternal', (_e, url: string) => shell.openExternal(url))
+  ipcMain.handle('shell:openExternal', (_e, url: string) => {
+    const target = new URL(url)
+    if (target.protocol !== 'https:' || target.username || target.password) {
+      throw new Error('El enlace debe usar HTTPS.')
+    }
+    return shell.openExternal(target.href)
+  })
   ipcMain.handle('shell:copyClipboard', (_e, text: string) => {
     clipboard.writeText(text)
   })
@@ -291,6 +363,11 @@ function registerIpcHandlers(): void {
     const chosen = res.filePaths[0]
     saveAppSettings({ clientsRootPath: chosen })
     startWorkspaceWatcher()
+    startAppUpdates((version) => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('updates:downloaded', version)
+      }
+    })
     return chosen
   })
   ipcMain.handle('settings:selectGoogleSecret', async () => {

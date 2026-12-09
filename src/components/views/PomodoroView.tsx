@@ -24,20 +24,20 @@ const MODE_META: Record<
   work: {
     label: 'Tiempo de trabajo',
     subtitle: 'Bloque de enfoque profundo de 25 minutos',
-    accent: 'text-emerald-400',
-    ring: 'bg-emerald-500',
+    accent: 'text-primary',
+    ring: '#d8ef9b',
   },
   short_break: {
     label: 'Descanso corto',
     subtitle: 'Pausa breve de 5 minutos para despejar la mente',
     accent: 'text-sky-400',
-    ring: 'bg-sky-500',
+    ring: '#7dd3fc',
   },
   long_break: {
     label: 'Descanso largo',
     subtitle: 'Pausa de recuperación de 15 minutos',
     accent: 'text-amber-400',
-    ring: 'bg-amber-500',
+    ring: '#fcd34d',
   },
 }
 
@@ -56,29 +56,35 @@ export function PomodoroView({
   const meta = MODE_META[mode]
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col items-center justify-center px-6 py-10">
-      <div className="w-full space-y-6 rounded-2xl border border-white/[0.08] bg-[#141519] p-6 shadow-xl">
+    <div className="workspace-page max-w-[920px] space-y-6">
+      <header>
+        <h1 className="workspace-heading">Pomodoro</h1>
+        <p className="mt-2 text-sm text-soft">Organiza tu sesión de edición en bloques de trabajo y descanso.</p>
+      </header>
+      <div className="workspace-panel space-y-5 p-5 lg:p-6">
         {/* Mode Selector */}
-        <div className="grid grid-cols-3 gap-1.5 rounded-lg border border-white/[0.06] bg-[#0E0F12] p-1">
+        <div className="grid grid-cols-3 gap-1.5 rounded-lg border border-white/[0.06] bg-inset p-1">
           <button
             onClick={() => onChangeMode('work')}
+            aria-pressed={mode === 'work'}
             className={cn(
               'flex items-center justify-center gap-1.5 rounded-md py-2 text-xs font-medium transition-colors',
               mode === 'work'
-                ? 'bg-[#1D2028] text-[#EDEDEF]'
-                : 'text-[#9BA1A6] hover:text-[#EDEDEF]'
+                ? 'bg-primary/10 text-primary'
+                : 'text-soft hover:text-foreground'
             )}
           >
-            <Briefcase className="h-3.5 w-3.5 text-emerald-400" />
+            <Briefcase className="h-3.5 w-3.5 text-primary" />
             Trabajo
           </button>
           <button
             onClick={() => onChangeMode('short_break')}
+            aria-pressed={mode === 'short_break'}
             className={cn(
               'flex items-center justify-center gap-1.5 rounded-md py-2 text-xs font-medium transition-colors',
               mode === 'short_break'
-                ? 'bg-[#1D2028] text-[#EDEDEF]'
-                : 'text-[#9BA1A6] hover:text-[#EDEDEF]'
+                ? 'bg-sky-400/10 text-sky-200'
+                : 'text-soft hover:text-foreground'
             )}
           >
             <Coffee className="h-3.5 w-3.5 text-sky-400" />
@@ -86,11 +92,12 @@ export function PomodoroView({
           </button>
           <button
             onClick={() => onChangeMode('long_break')}
+            aria-pressed={mode === 'long_break'}
             className={cn(
               'flex items-center justify-center gap-1.5 rounded-md py-2 text-xs font-medium transition-colors',
               mode === 'long_break'
-                ? 'bg-[#1D2028] text-[#EDEDEF]'
-                : 'text-[#9BA1A6] hover:text-[#EDEDEF]'
+                ? 'bg-amber-400/10 text-amber-200'
+                : 'text-soft hover:text-foreground'
             )}
           >
             <Palmtree className="h-3.5 w-3.5 text-amber-400" />
@@ -99,31 +106,15 @@ export function PomodoroView({
         </div>
 
         {/* Clock Display */}
-        <div className="flex flex-col items-center rounded-xl border border-white/[0.06] bg-[#0B0C0E] px-6 py-10 text-center">
-          <p className="text-xs font-semibold uppercase tracking-widest text-[#9BA1A6]">
-            {meta.label}
-          </p>
-          <p className="mt-1 text-[11px] text-[#6B7280]">{meta.subtitle}</p>
-
-          <div
-            className={cn(
-              'my-6 font-mono text-7xl font-bold tracking-tight tabular-nums transition-colors',
-              meta.accent
-            )}
-          >
-            {formattedTime}
+        <div className="flex flex-col items-center rounded-2xl border border-white/[0.06] bg-[radial-gradient(ellipse_at_top,#2b3021,#151711_62%)] px-6 py-8 text-center">
+          <div className="grid h-56 w-56 place-items-center rounded-full p-1.5" style={{ background: `conic-gradient(${meta.ring} ${progressPercent}%, #34382e 0)` }}>
+            <div className="flex h-full w-full flex-col items-center justify-center rounded-full bg-inset">
+              <p className="text-xs font-medium text-soft">{meta.label}</p>
+              <p className={cn('mt-1 text-5xl font-semibold tracking-[-0.06em] tabular-nums', meta.accent)}>{formattedTime}</p>
+              <p className="mt-2 text-[11px] text-dim">{isRunning ? 'Sesión en curso' : 'Listo para comenzar'}</p>
+            </div>
           </div>
-
-          <div className="h-1.5 w-full max-w-sm overflow-hidden rounded-full bg-white/[0.06]">
-            <div
-              className={cn('h-full transition-all duration-500', meta.ring)}
-              style={{ width: `${progressPercent}%` }}
-            />
-          </div>
-
-          <p className="mt-4 text-xs text-[#6B7280]">
-            {isRunning ? 'Sesión en curso' : 'Listo para comenzar'}
-          </p>
+          <p className="mt-4 text-xs text-dim">{meta.subtitle}</p>
         </div>
 
         {/* Controls */}
@@ -145,42 +136,44 @@ export function PomodoroView({
           </Button>
         </div>
 
+      </div>
+      <section className="workspace-panel p-5">
         {/* Stats */}
-        <div className="space-y-2 border-t border-white/[0.06] pt-4">
+        <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
+            <h2 className="text-sm font-semibold text-foreground">
               Sesiones completadas
-            </span>
+            </h2>
             <button
               onClick={onResetStats}
-              className="text-[11px] text-[#6B7280] transition-colors hover:text-[#EDEDEF]"
+              className="text-[11px] text-dim transition-colors hover:text-foreground"
             >
               Reiniciar contadores
             </button>
           </div>
 
           <div className="grid grid-cols-3 gap-2.5">
-            <div className="rounded-lg border border-white/[0.06] border-l-2 border-l-emerald-500 bg-[#0E0F12] p-3">
-              <div className="text-[11px] text-[#9BA1A6]">Pomodoros</div>
-              <div className="mt-1 text-xl font-semibold tabular-nums text-[#EDEDEF]">
+            <div className="rounded-lg border border-white/[0.06] border-l-2 border-l-emerald-500 bg-inset p-3">
+              <div className="text-[11px] text-soft">Pomodoros</div>
+              <div className="mt-1 text-xl font-semibold tabular-nums text-foreground">
                 {stats.pomodorosCompleted}
               </div>
             </div>
-            <div className="rounded-lg border border-white/[0.06] border-l-2 border-l-sky-500 bg-[#0E0F12] p-3">
-              <div className="text-[11px] text-[#9BA1A6]">Descansos cortos</div>
-              <div className="mt-1 text-xl font-semibold tabular-nums text-[#EDEDEF]">
+            <div className="rounded-lg border border-white/[0.06] border-l-2 border-l-sky-500 bg-inset p-3">
+              <div className="text-[11px] text-soft">Descansos cortos</div>
+              <div className="mt-1 text-xl font-semibold tabular-nums text-foreground">
                 {stats.shortBreaksCompleted}
               </div>
             </div>
-            <div className="rounded-lg border border-white/[0.06] border-l-2 border-l-amber-500 bg-[#0E0F12] p-3">
-              <div className="text-[11px] text-[#9BA1A6]">Descansos largos</div>
-              <div className="mt-1 text-xl font-semibold tabular-nums text-[#EDEDEF]">
+            <div className="rounded-lg border border-white/[0.06] border-l-2 border-l-amber-500 bg-inset p-3">
+              <div className="text-[11px] text-soft">Descansos largos</div>
+              <div className="mt-1 text-xl font-semibold tabular-nums text-foreground">
                 {stats.longBreaksCompleted}
               </div>
             </div>
           </div>
         </div>
-      </div>
+      </section>
     </div>
   )
 }

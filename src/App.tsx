@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Toaster, toast } from 'sonner'
 import { TitleBar } from '@/components/TitleBar'
@@ -13,11 +13,17 @@ import { ReferencesDialog } from '@/components/modals/ReferencesDialog'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { usePomodoro } from '@/hooks/usePomodoro'
 import type { ClientInfo, GlobalSummaryItem } from '@/types/workspace'
+import type { ClientSetup } from '../electron/types'
 
 export default function App() {
   const [section, setSection] = useState<ActiveSection>('home')
   const [clients, setClients] = useState<ClientInfo[]>([])
   const [selectedClientFolder, setSelectedClientFolder] = useState<string | null>(null)
+  const [requestedProjectFolder, setRequestedProjectFolder] = useState<string | null>(null)
+  const mainContent = useRef<HTMLElement>(null)
+  useEffect(() => {
+    mainContent.current?.scrollTo({ top: 0 })
+  }, [section, selectedClientFolder, requestedProjectFolder])
   const [summaryItems, setSummaryItems] = useState<GlobalSummaryItem[]>([])
   const [loadingHome, setLoadingHome] = useState(true)
   const [refreshToken, setRefreshToken] = useState(0)
@@ -56,16 +62,16 @@ export default function App() {
   }, [loadWorkspace])
 
   const handleSelectClient = (folderName: string) => {
+    setRequestedProjectFolder(null)
     setSelectedClientFolder(folderName)
     setSection('client')
   }
 
-  const handleCreateClient = async (name: string) => {
-    const created = await window.konoApi.createClient(name)
+  const handleCreateClient = async (name: string, setup: ClientSetup) => {
+    const created = await window.konoApi.createClient(name, setup)
     toast.success(`Cliente "${created.folderName}" creado.`)
     await loadWorkspace()
-    setSelectedClientFolder(created.folderName)
-    setSection('client')
+    handleSelectClient(created.folderName)
   }
 
   const handleDeleteClientConfirm = async () => {
@@ -90,7 +96,7 @@ export default function App() {
   const activeClient = clients.find((c) => c.folderName === selectedClientFolder) || null
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#0B0C0E] text-[#EDEDEF]">
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-canvas text-foreground">
       <TitleBar />
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
@@ -113,7 +119,7 @@ export default function App() {
           pomodoroTimeText={pomodoro.formattedTime}
         />
 
-        <main className="relative flex-1 overflow-y-auto bg-[#0B0C0E]">
+        <main ref={mainContent} className="relative min-w-0 flex-1 overflow-y-auto bg-canvas">
           <AnimatePresence mode="wait">
             {section === 'home' && (
               <motion.div
@@ -127,7 +133,11 @@ export default function App() {
                   clients={clients}
                   summaryItems={summaryItems}
                   loading={loadingHome}
-                  onGoToClient={handleSelectClient}
+                  onCreateClient={() => setCreateClientOpen(true)}
+                  onOpenProject={(item) => {
+                    handleSelectClient(item.clientFolder)
+                    setRequestedProjectFolder(item.projectFolder)
+                  }}
                   onOpenProjectContent={(item) => setHomeContentModal(item)}
                 />
               </motion.div>
@@ -143,6 +153,8 @@ export default function App() {
               >
                 <ClientView
                   client={activeClient}
+                  requestedProjectFolder={requestedProjectFolder}
+                  onClearRequestedProject={() => setRequestedProjectFolder(null)}
                   refreshToken={refreshToken}
                   onWorkspaceMutated={() => {
                     loadWorkspace()
@@ -248,9 +260,9 @@ export default function App() {
         position="bottom-right"
         toastOptions={{
           style: {
-            background: '#16171B',
+            background: '#242720',
             border: '1px solid rgba(255,255,255,0.1)',
-            color: '#EDEDEF',
+            color: '#F1F4EB',
             fontSize: '12px',
           },
         }}

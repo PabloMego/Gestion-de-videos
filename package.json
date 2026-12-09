@@ -1,6 +1,6 @@
 {
   "name": "kono-workspace",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Kono Workspace - Gestión profesional de clientes y proyectos de vídeo",
   "main": "dist-electron/main.js",
   "author": "Kono Workspace",
@@ -40,7 +40,7 @@
         }
       ],
       "icon": "build/icon.ico",
-      "artifactName": "${productName}-Setup-${version}.${ext}"
+      "artifactName": "Kono-Workspace-Setup-${version}.${ext}"
     },
     "nsis": {
       "oneClick": false,

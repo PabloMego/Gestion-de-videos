@@ -1,7 +1,8 @@
 import fs from 'fs'
 import path from 'path'
 import { execFile } from 'child_process'
-import { shell } from 'electron'
+import { createHash, randomUUID } from 'node:crypto'
+import { setTimeout as delay } from 'timers/promises'
 import {
   deleteClientRecord,
   deleteProjectRecord,
@@ -12,12 +13,19 @@ import {
 import { probeVideo } from './ffmpeg'
 import type {
   ClientInfo,
+  ClientLinks,
+  ClientPlatform,
+  ClientSetup,
   CompletedVideoInfo,
   GlobalSummaryItem,
   ProjectInfo,
   ProjectStatus,
   ReferenceFileInfo,
   VideoFileInfo,
+  VideoPublication,
+  VideoTask,
+  VideoTaskChange,
+  VideoTaskStatus,
 } from './types'
 
 export const SUBCARPETAS_VIDEO = [
@@ -152,7 +160,7 @@ async function moveSafe(src: string, dest: string): Promise<void> {
     fs.renameSync(src, dest)
   } catch (err: unknown) {
     const code = (err as NodeJS.ErrnoException)?.code
-    if (code === 'EXDEV' || code === 'EPERM' || code === 'EBUSY' || code === 'EACCES') {
+    if (code === 'EXDEV') {
       fs.cpSync(src, dest, { recursive: true })
       await removePathSafe(src)
     } else {
@@ -162,12 +170,27 @@ async function moveSafe(src: string, dest: string): Promise<void> {
 }
 
 async function removePathSafe(targetPath: string): Promise<void> {
-  if (!fs.existsSync(targetPath)) return
   try {
-    fs.rmSync(targetPath, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 })
-  } catch {
-    await shell.trashItem(targetPath)
+    await fs.promises.rm(targetPath, { recursive: true, force: true, maxRetries: 6, retryDelay: 200 })
+  } catch (error) {
+    throw new Error(`No se pudo eliminar «${path.basename(targetPath)}». ${fileOperationDetail(error)}`)
   }
+}
+
+function fileOperationDetail(error: unknown): string {
+  const { code, message } = error as NodeJS.ErrnoException
+  if (code === 'EBUSY' || code === 'EPERM' || code === 'EACCES') {
+    return `Windows bloquea el acceso (${code}). Cierra los programas que estén usando sus archivos y vuelve a intentarlo.`
+  }
+  return message
+}
+
+function workspaceItemPath(parent: string, name: string): string {
+  const target = path.resolve(parent, name)
+  if (name !== path.basename(name) || path.dirname(target) !== path.resolve(parent) || name.includes(':')) {
+    throw new Error('La ruta seleccionada no es válida.')
+  }
+  return target
 }
 
 export function pinQuickAccessWindows(folderPath: string): void {
@@ -259,15 +282,24 @@ export function listClients(): ClientInfo[] {
       completedCount,
       referencesCount,
       hasNotes,
+      avatarUrl: readClientAvatar(clientPath),
     })
   }
 
   return clients
 }
 
-export function createClient(name: string): ClientInfo {
+export function createClient(name: string, setup?: ClientSetup): ClientInfo {
   const cleanName = name.trim()
   if (!cleanName) throw new Error('El nombre del cliente no puede estar vacío.')
+  validateOrderName(cleanName)
+  const links = setup ? cleanClientLinks(setup.links) : null
+  const order = setup?.order
+  const firstTitle = order?.type === 'single' ? order.title.trim() || 'Primer vídeo' : ''
+  if (firstTitle) validateOrderName(firstTitle)
+  if (order?.type === 'pack' && (!Number.isInteger(order.total) || order.total < 2 || order.total > 100)) {
+    throw new Error('El pack debe tener entre 2 y 100 vídeos.')
+  }
 
   const root = getClientsRoot()
   const existing = fs
@@ -284,25 +316,39 @@ export function createClient(name: string): ClientInfo {
 
   const nextNum = numbers.length > 0 ? Math.max(...numbers) + 1 : 1
   const folderName = `${nextNum}.${cleanName}`
-  const clientPath = path.join(root, folderName)
+  const clientPath = workspaceItemPath(root, folderName)
 
-  fs.mkdirSync(clientPath, { recursive: true })
-  fs.mkdirSync(path.join(clientPath, 'Videos'), { recursive: true })
-  fs.mkdirSync(path.join(clientPath, 'Hechos'), { recursive: true })
-  fs.mkdirSync(path.join(clientPath, 'Referencias'), { recursive: true })
-  fs.mkdirSync(path.join(clientPath, 'Motion Graphics'), { recursive: true })
-  fs.writeFileSync(path.join(clientPath, 'Motion Graphics', 'descripcion.txt'), '', 'utf-8')
-  fs.writeFileSync(path.join(clientPath, ESTADOS_ARCHIVO), JSON.stringify({}, null, 4), 'utf-8')
-  fs.writeFileSync(path.join(clientPath, 'notas.txt'), '', 'utf-8')
+  fs.mkdirSync(clientPath)
+  try {
+    fs.mkdirSync(path.join(clientPath, 'Videos'), { recursive: true })
+    fs.mkdirSync(path.join(clientPath, 'Hechos'), { recursive: true })
+    fs.mkdirSync(path.join(clientPath, 'Referencias'), { recursive: true })
+    fs.mkdirSync(path.join(clientPath, 'Motion Graphics'), { recursive: true })
+    fs.writeFileSync(path.join(clientPath, 'Motion Graphics', 'descripcion.txt'), '', 'utf-8')
+    fs.writeFileSync(path.join(clientPath, ESTADOS_ARCHIVO), JSON.stringify({}, null, 4), 'utf-8')
+    fs.writeFileSync(path.join(clientPath, 'notas.txt'), '', 'utf-8')
 
-  upsertClientRecord(folderName, cleanName, '')
+    if (links) saveClientLinks(folderName, links)
+    if (order?.type === 'pack') {
+      saveClientPack(folderName, { total: order.total, completed: 0, paid: order.paid })
+    }
+    if (order?.type === 'single') {
+      const project = createProject(folderName, firstTitle)
+      saveProjectMeta(project.path, { youtubeTitle: firstTitle, paid: Boolean(order.paid) })
+    }
+    upsertClientRecord(folderName, cleanName, '')
+  } catch (error) {
+    fs.rmSync(clientPath, { recursive: true, force: true })
+    deleteClientRecord(folderName)
+    throw error
+  }
 
   return {
     folderName,
     displayName: cleanName,
     numberPrefix: nextNum,
     path: clientPath,
-    pendingCount: 0,
+    pendingCount: order?.type === 'single' ? 1 : 0,
     completedCount: 0,
     referencesCount: 0,
     hasNotes: false,
@@ -310,7 +356,7 @@ export function createClient(name: string): ClientInfo {
 }
 
 export async function deleteClient(folderName: string): Promise<void> {
-  const clientPath = path.join(getClientsRoot(), folderName)
+  const clientPath = workspaceItemPath(getClientsRoot(), folderName)
   await removePathSafe(clientPath)
   deleteClientRecord(folderName)
 }
@@ -320,7 +366,7 @@ export async function renameClient(oldFolderName: string, newDisplayName: string
   if (!cleanNew) throw new Error('El nombre del cliente no puede estar vacío.')
 
   const root = getClientsRoot()
-  const oldPath = path.join(root, oldFolderName)
+  const oldPath = workspaceItemPath(root, oldFolderName)
   if (!fs.existsSync(oldPath)) {
     throw new Error('No se encontró la carpeta del cliente.')
   }
@@ -328,13 +374,30 @@ export async function renameClient(oldFolderName: string, newDisplayName: string
   const match = oldFolderName.match(/^(\d+)\./)
   const prefix = match ? `${match[1]}.` : ''
   const newFolderName = `${prefix}${cleanNew}`
-  const newPath = path.join(root, newFolderName)
+  const newPath = workspaceItemPath(root, newFolderName)
+  if (/[<>:"/\\|?*\x00-\x1f]|\.$/.test(newFolderName) || newFolderName.startsWith('.') ||
+      /^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(newFolderName)) {
+    throw new Error('El nuevo nombre no es válido para una carpeta de Windows.')
+  }
 
   if (newFolderName !== oldFolderName) {
-    if (fs.existsSync(newPath)) {
+    const sameNameIgnoringCase = process.platform === 'win32' &&
+      newFolderName.toLowerCase() === oldFolderName.toLowerCase()
+    if (fs.existsSync(newPath) && (!sameNameIgnoringCase || fs.readdirSync(root).includes(newFolderName))) {
       throw new Error(`Ya existe una carpeta llamada "${newFolderName}".`)
     }
-    await moveSafe(oldPath, newPath)
+    for (let attempt = 0; ; attempt++) {
+      try {
+        fs.renameSync(oldPath, newPath)
+        break
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code
+        if (attempt === 5 || !['EPERM', 'EBUSY', 'EACCES'].includes(code ?? '')) {
+          throw new Error(`No se pudo renombrar «${oldFolderName}». ${fileOperationDetail(error)}`)
+        }
+        await delay(200 * (attempt + 1))
+      }
+    }
     deleteClientRecord(oldFolderName)
   }
 
@@ -424,6 +487,7 @@ export function listProjects(clientFolder: string): {
   // Completed items: loose video files in Hechos/ AND archived project folders in Hechos/.proyectos_archivados/ (or Hechos/<folder>)
   const hechosDir = path.join(clientPath, 'Hechos')
   const completed: CompletedVideoInfo[] = []
+  const archivedPublications = new Map<string, ProjectMeta>()
 
   if (fs.existsSync(hechosDir)) {
     const entries = fs.readdirSync(hechosDir, { withFileTypes: true })
@@ -438,12 +502,13 @@ export function listProjects(clientFolder: string): {
         path: fPath,
         sizeBytes: stat.size,
         modifiedAt: stat.mtimeMs,
+        publication: getLooseVideoPublication(fPath),
       })
     }
 
     // Legacy direct folders inside Hechos/ (excluding .proyectos_archivados)
     const directDirs = sortNaturally(
-      entries.filter((e) => e.isDirectory() && e.name !== '.proyectos_archivados').map((e) => e.name)
+      entries.filter((e) => e.isDirectory() && !e.name.startsWith('.')).map((e) => e.name)
     )
     for (const dirName of directDirs) {
       const dirPath = path.join(hechosDir, dirName)
@@ -452,12 +517,15 @@ export function listProjects(clientFolder: string): {
         .readdirSync(dirPath, { withFileTypes: true })
         .filter((d) => d.isFile() && isVideoFile(d.name)).length
       upsertProjectRecord(clientFolder, dirName, 'Terminado', true)
+      const meta = getProjectMeta(dirPath)
       completed.push({
         type: 'archived-project',
         name: dirName,
         path: dirPath,
         modifiedAt: stat.mtimeMs,
         videoCount,
+        paid: meta.paid,
+        publication: meta,
       })
     }
 
@@ -478,12 +546,16 @@ export function listProjects(clientFolder: string): {
             .readdirSync(dirPath, { withFileTypes: true })
             .filter((d) => d.isFile() && isVideoFile(d.name)).length
           upsertProjectRecord(clientFolder, dirName, 'Terminado', true)
+          const meta = getProjectMeta(dirPath)
+          if (meta.completedVideoName) archivedPublications.set(meta.completedVideoName, meta)
           completed.push({
             type: 'archived-project',
             name: dirName,
             path: dirPath,
             modifiedAt: stat.mtimeMs,
             videoCount,
+            paid: meta.paid,
+            publication: meta,
           })
         } catch {
           // Skip folders locked or in transition
@@ -492,6 +564,11 @@ export function listProjects(clientFolder: string): {
     }
   }
 
+  for (const item of completed) {
+    if (item.type !== 'file') continue
+    const archived = archivedPublications.get(item.name)
+    if (archived) item.publication = archived
+  }
   return { pending, completed }
 }
 
@@ -604,10 +681,12 @@ export async function moveProjectToCompleted(clientFolder: string, projectFolder
   }
 
   const finalVideo = findFinalVideoRecursive(projectPath)
+  let completedVideoName: string | undefined
   if (finalVideo) {
     // 1. Move final video to Hechos/ safely without overwriting
     const destVideoPath = getUniqueDestPath(hechosDir, finalVideo.fileName)
     await moveSafe(finalVideo.filePath, destVideoPath)
+    completedVideoName = path.basename(destVideoPath)
   }
 
   // 2. Archive the project folder into Hechos/.proyectos_archivados/
@@ -617,6 +696,9 @@ export async function moveProjectToCompleted(clientFolder: string, projectFolder
   }
   const destProjectPath = getUniqueDestPath(archivedRoot, projectFolder)
   await moveSafe(projectPath, destProjectPath)
+  if (completedVideoName || getProjectMeta(destProjectPath).completedVideoName) {
+    saveProjectMeta(destProjectPath, { completedVideoName: completedVideoName ?? null })
+  }
 
   // 3. Update estados.json and SQLite
   const estados = cargarEstados(clientPath)
@@ -660,9 +742,8 @@ export async function restoreProjectToPending(clientFolder: string, projectFolde
 }
 
 export async function deleteProject(clientFolder: string, projectFolder: string): Promise<void> {
-  const clientPath = path.join(getClientsRoot(), clientFolder)
-  const projectPath = path.join(clientPath, 'Videos', projectFolder)
-  await removePathSafe(projectPath)
+  const clientPath = workspaceItemPath(getClientsRoot(), clientFolder)
+  await removePathSafe(workspaceItemPath(path.join(clientPath, 'Videos'), projectFolder))
   const estados = cargarEstados(clientPath)
   if (projectFolder in estados) {
     delete estados[projectFolder]
@@ -676,8 +757,21 @@ export async function deleteCompletedItem(
   itemPath: string,
   itemName: string
 ): Promise<void> {
-  await removePathSafe(itemPath)
-  const clientPath = path.join(getClientsRoot(), clientFolder)
+  const clientPath = workspaceItemPath(getClientsRoot(), clientFolder)
+  const completedDir = path.join(clientPath, 'Hechos')
+  const item = path.resolve(itemPath)
+  if (item !== workspaceItemPath(completedDir, itemName) &&
+      item !== workspaceItemPath(path.join(completedDir, '.proyectos_archivados'), itemName)) {
+    throw new Error('La ruta del elemento terminado no es válida.')
+  }
+  const isLooseVideo = path.dirname(item) === completedDir && fs.lstatSync(item).isFile() && isVideoFile(itemName)
+  await removePathSafe(item)
+  if (isLooseVideo) {
+    const linked = findCompletedArchive(completedDir, itemName)
+    if (linked) saveProjectMeta(linked, { completedVideoName: null })
+    const publication = looseVideoPublicationPath(item)
+    if (fs.existsSync(publication)) await removePathSafe(publication)
+  }
   const estados = cargarEstados(clientPath)
   if (itemName in estados) {
     delete estados[itemName]
@@ -836,7 +930,8 @@ export function getMotionGraphics(clientFolder: string): {
   const clientPath = path.join(getClientsRoot(), clientFolder)
   const mgDir = path.join(clientPath, 'Motion Graphics')
   if (!fs.existsSync(mgDir)) {
-    fs.mkdirSync(mgDir, { recursive: true })
+    if (!fs.existsSync(clientPath)) return { folderPath: mgDir, description: '', files: [] }
+    fs.mkdirSync(mgDir)
   }
 
   const descPath = path.join(mgDir, 'descripcion.txt')
@@ -865,15 +960,15 @@ export function saveMotionGraphicsDescription(clientFolder: string, description:
   const clientPath = path.join(getClientsRoot(), clientFolder)
   const mgDir = path.join(clientPath, 'Motion Graphics')
   if (!fs.existsSync(mgDir)) {
-    fs.mkdirSync(mgDir, { recursive: true })
+    if (!fs.existsSync(clientPath)) return
+    fs.mkdirSync(mgDir)
   }
   fs.writeFileSync(path.join(mgDir, 'descripcion.txt'), description, 'utf-8')
 }
 
-export interface ProjectMeta {
-  youtubeTitle: string
-  thumbnailPath: string | null
+export interface ProjectMeta extends VideoPublication {
   paid?: boolean
+  completedVideoName?: string | null
 }
 
 export function getProjectMeta(projectPath: string): ProjectMeta {
@@ -883,11 +978,18 @@ export function getProjectMeta(projectPath: string): ProjectMeta {
   }
   try {
     const parsed = JSON.parse(fs.readFileSync(metaPath, 'utf-8')) as Partial<ProjectMeta>
-    const thumb = parsed.thumbnailPath && fs.existsSync(parsed.thumbnailPath) ? parsed.thumbnailPath : null
+    let thumb: string | null = null
+    if (parsed.thumbnailPath) {
+      const savedPath = path.resolve(projectPath, parsed.thumbnailPath)
+      const relocatedPath = path.join(projectPath, path.basename(parsed.thumbnailPath))
+      if (fs.existsSync(savedPath)) thumb = savedPath
+      else if (fs.existsSync(relocatedPath)) thumb = relocatedPath
+    }
     return {
       youtubeTitle: parsed.youtubeTitle || path.basename(projectPath),
       thumbnailPath: thumb,
       paid: Boolean(parsed.paid),
+      completedVideoName: typeof parsed.completedVideoName === 'string' ? parsed.completedVideoName : undefined,
     }
   } catch {
     return { youtubeTitle: path.basename(projectPath), thumbnailPath: null, paid: false }
@@ -900,15 +1002,282 @@ export function saveProjectMeta(projectPath: string, meta: Partial<ProjectMeta>)
     youtubeTitle: meta.youtubeTitle !== undefined ? meta.youtubeTitle : current.youtubeTitle,
     thumbnailPath: meta.thumbnailPath !== undefined ? meta.thumbnailPath : current.thumbnailPath,
     paid: meta.paid !== undefined ? meta.paid : current.paid,
+    completedVideoName: meta.completedVideoName === undefined ? current.completedVideoName : meta.completedVideoName,
   }
-  fs.writeFileSync(path.join(projectPath, 'proyecto.json'), JSON.stringify(updated, null, 4), 'utf-8')
+  const thumbnailPath = updated.thumbnailPath && path.dirname(updated.thumbnailPath) === path.resolve(projectPath)
+    ? path.basename(updated.thumbnailPath)
+    : updated.thumbnailPath
+  fs.writeFileSync(path.join(projectPath, 'proyecto.json'), JSON.stringify({ ...updated, thumbnailPath }, null, 4), 'utf-8')
   return updated
+}
+
+function looseVideoPublicationPath(videoPath: string): string {
+  const key = createHash('sha256').update(path.basename(videoPath).toLowerCase()).digest('hex')
+  return path.join(path.dirname(videoPath), '.publicaciones', key)
+}
+
+function getLooseVideoPublication(videoPath: string): VideoPublication {
+  const folder = looseVideoPublicationPath(videoPath)
+  if (fs.existsSync(path.join(folder, 'proyecto.json'))) return getProjectMeta(folder)
+  return { youtubeTitle: path.parse(videoPath).name, thumbnailPath: null }
+}
+
+function findCompletedArchive(completedDir: string, videoName: string): string | undefined {
+  const archive = path.join(completedDir, '.proyectos_archivados')
+  if (!fs.existsSync(archive)) return
+  const entry = fs.readdirSync(archive, { withFileTypes: true }).find((folder) =>
+    folder.isDirectory() && getProjectMeta(path.join(archive, folder.name)).completedVideoName === videoName)
+  if (entry) return path.join(archive, entry.name)
+}
+
+export function saveCompletedPublication(
+  clientFolder: string,
+  itemPath: string,
+  title: string,
+  thumbnailSource?: string | null,
+): VideoPublication {
+  const destination = completedDataPath(clientFolder, itemPath)
+  const youtubeTitle = title.trim()
+  if (!youtubeTitle) throw new Error('Introduce un título para el vídeo.')
+  fs.mkdirSync(destination, { recursive: true })
+
+  const previous = getProjectMeta(destination).thumbnailPath
+  let thumbnailPath = thumbnailSource === null ? null : previous
+  if (thumbnailSource) {
+    const ext = path.extname(thumbnailSource).toLowerCase()
+    if (!['.jpg', '.jpeg', '.png', '.webp'].includes(ext)) {
+      throw new Error('Elige una imagen JPG, PNG o WebP.')
+    }
+    thumbnailPath = path.join(destination, `miniatura-publicacion-${randomUUID()}${ext}`)
+    fs.copyFileSync(thumbnailSource, thumbnailPath)
+  }
+  try {
+    const saved = saveProjectMeta(destination, { youtubeTitle, thumbnailPath })
+    if (previous && previous !== thumbnailPath && path.dirname(previous) === destination &&
+        path.basename(previous).startsWith('miniatura-publicacion-')) {
+      try { fs.rmSync(previous, { force: true }) } catch { /* The new image is already saved. */ }
+    }
+    return saved
+  } catch (error) {
+    if (thumbnailSource && thumbnailPath) {
+      try { fs.rmSync(thumbnailPath, { force: true }) } catch { /* Preserve the original error. */ }
+    }
+    throw error
+  }
+}
+
+function completedDataPath(clientFolder: string, itemPath: string): string {
+  const clientPath = workspaceItemPath(getClientsRoot(), clientFolder)
+  const completedDir = path.join(clientPath, 'Hechos')
+  const archive = path.join(completedDir, '.proyectos_archivados')
+  const item = path.resolve(itemPath)
+  const name = path.basename(item)
+  const parent = path.dirname(item)
+  const stat = fs.lstatSync(item)
+  const looseVideo = parent === completedDir && stat.isFile() && isVideoFile(name)
+  const archivedProject = (parent === archive || parent === completedDir) &&
+    stat.isDirectory() && !name.startsWith('.')
+  if (!looseVideo && !archivedProject) throw new Error('Selecciona un vídeo terminado o un proyecto archivado.')
+
+  if (looseVideo) {
+    const linked = findCompletedArchive(completedDir, name)
+    return linked ?? looseVideoPublicationPath(item)
+  }
+  return item
+}
+
+function videoTasksPath(clientFolder: string, itemPath: string): string {
+  const root = workspaceItemPath(getClientsRoot(), clientFolder)
+  const item = path.resolve(itemPath)
+  const videos = path.join(root, 'Videos')
+  const boardFolder = path.dirname(item) === videos && fs.lstatSync(item).isDirectory()
+    ? item : completedDataPath(clientFolder, itemPath)
+  return path.join(boardFolder, 'tareas.json')
+}
+
+function readVideoTasks(file: string): VideoTask[] {
+  try {
+    const tasks = JSON.parse(fs.readFileSync(file, 'utf-8'))
+    if (!Array.isArray(tasks)) throw new Error('El archivo de tareas no tiene el formato esperado.')
+    return tasks
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
+    throw error
+  }
+}
+
+export function getVideoTasks(clientFolder: string, itemPath: string): VideoTask[] {
+  return readVideoTasks(videoTasksPath(clientFolder, itemPath))
+}
+
+function checkTaskStatus(status: VideoTaskStatus): VideoTaskStatus {
+  if (status !== 'todo' && status !== 'doing' && status !== 'done') {
+    throw new Error('El estado de la tarea no es válido.')
+  }
+  return status
+}
+
+export function changeVideoTask(clientFolder: string, itemPath: string, change: VideoTaskChange): VideoTask[] {
+  const file = videoTasksPath(clientFolder, itemPath)
+  const tasks = readVideoTasks(file)
+  if (change.type === 'add' || change.type === 'edit') {
+    const title = change.title.trim()
+    const notes = change.notes.trim()
+    if (!title || title.length > 200 || notes.length > 2000) throw new Error('Revisa el título y las notas de la tarea.')
+    const task = { id: change.type === 'add' ? randomUUID() : change.id, title, notes, status: checkTaskStatus(change.status) }
+    if (change.type === 'add') tasks.push(task)
+    else {
+      const index = tasks.findIndex(({ id }) => id === change.id)
+      if (index < 0) throw new Error('La tarea ya no existe.')
+      tasks[index] = task
+    }
+  } else {
+    const index = tasks.findIndex(({ id }) => id === change.id)
+    if (index < 0) throw new Error('La tarea ya no existe.')
+    if (change.type === 'move') tasks[index].status = checkTaskStatus(change.status)
+    else if (change.type === 'remove') tasks.splice(index, 1)
+    else throw new Error('El cambio solicitado no es válido.')
+  }
+
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  const temporary = `${file}.${randomUUID()}.tmp`
+  try {
+    fs.writeFileSync(temporary, JSON.stringify(tasks, null, 2), 'utf-8')
+    fs.renameSync(temporary, file)
+  } finally {
+    if (fs.existsSync(temporary)) fs.rmSync(temporary, { force: true })
+  }
+  return tasks
 }
 
 export interface ClientPack {
   total: number
   completed: number
   paid?: boolean
+}
+
+function validateOrderName(name: string): void {
+  if (/[<>:"/\\|?*\x00-\x1f]/.test(name) || /[. ]$/.test(name)) {
+    throw new Error('Usa un nombre sin caracteres especiales de carpeta ni un punto al final.')
+  }
+}
+
+const clientLinkHosts = {
+  youtube: new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com']),
+  twitch: new Set(['twitch.tv', 'www.twitch.tv', 'm.twitch.tv']),
+  tiktok: new Set(['tiktok.com', 'www.tiktok.com', 'm.tiktok.com']),
+  instagram: new Set(['instagram.com', 'www.instagram.com', 'm.instagram.com']),
+}
+const platformLabels = { youtube: 'YouTube', twitch: 'Twitch', tiktok: 'TikTok', instagram: 'Instagram' }
+const clientPlatforms = Object.keys(clientLinkHosts) as ClientPlatform[]
+const socialProfilePath = {
+  youtube: /^\/(?:@[^/]+|(?:channel|c|user)\/[^/]+)(?=\/|$)/,
+  twitch: /^\/[a-z\d_]+\/?$/i,
+  tiktok: /^\/@[a-z\d_.]+\/?$/i,
+  instagram: /^\/[a-z\d_.]+\/?$/i,
+}
+
+function normalizeClientLink(platform: ClientPlatform, value: unknown): string {
+  if (typeof value !== 'string') return ''
+  const input = value.trim()
+  if (!input) return ''
+
+  const url = URL.parse(/^[a-z][a-z\d+.-]*:/i.test(input) ? input : `https://${input}`)
+  if (!url || !['https:', 'http:'].includes(url.protocol) || url.username || url.password ||
+      url.port || !clientLinkHosts[platform].has(url.hostname) || url.pathname === '/') {
+    throw new Error(`Introduce una dirección válida del canal de ${platformLabels[platform]}.`)
+  }
+  if ((platform === 'tiktok' || platform === 'instagram') && !socialProfilePath[platform].test(url.pathname)) {
+    throw new Error(`Introduce el enlace del perfil de ${platformLabels[platform]}.`)
+  }
+  url.protocol = 'https:'
+  return url.href
+}
+
+export function getClientLinks(clientFolder: string): ClientLinks {
+  const clientPath = workspaceItemPath(getClientsRoot(), clientFolder)
+  return readClientLinks(clientPath)
+}
+
+function readClientLinks(clientPath: string): ClientLinks {
+  let saved: Partial<ClientLinks>
+  try {
+    saved = JSON.parse(fs.readFileSync(path.join(clientPath, 'enlaces.json'), 'utf-8')) ?? {}
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return cleanClientLinks({})
+    throw error
+  }
+  return cleanClientLinks(saved)
+}
+
+export function saveClientLinks(clientFolder: string, links: ClientLinks): ClientLinks {
+  const clientPath = workspaceItemPath(getClientsRoot(), clientFolder)
+  const clean = cleanClientLinks(links)
+  fs.writeFileSync(path.join(clientPath, 'enlaces.json'), JSON.stringify(clean, null, 2), 'utf-8')
+  return clean
+}
+
+function cleanClientLinks(links: Partial<ClientLinks>): ClientLinks {
+  const profiles = {
+    youtube: normalizeClientLink('youtube', links.youtube),
+    twitch: normalizeClientLink('twitch', links.twitch),
+    tiktok: normalizeClientLink('tiktok', links.tiktok),
+    instagram: normalizeClientLink('instagram', links.instagram),
+  }
+  const source = links.avatarSource
+  const avatarSource = source === 'initials' || (source && source !== 'auto' && clientPlatforms.includes(source) && profiles[source])
+    ? source : 'auto'
+  return { ...profiles, avatarSource }
+}
+
+function selectedProfile(links: ClientLinks) {
+  if (links.avatarSource === 'initials') return
+  const platform = links.avatarSource === 'auto' ? clientPlatforms.find((key) => links[key]) : links.avatarSource
+  if (platform) return { platform, channel: links[platform] }
+}
+
+function clientAvatarPath(clientPath: string, platform: ClientPlatform, channel: string): string {
+  const key = createHash('sha256').update(channel).digest('hex').slice(0, 20)
+  return path.join(clientPath, '.avatars', `${platform}-${key}.png`)
+}
+
+function readClientAvatar(clientPath: string): string | undefined {
+  try {
+    const profile = selectedProfile(readClientLinks(clientPath))
+    if (!profile) return
+    const file = clientAvatarPath(clientPath, profile.platform, profile.channel)
+    if (fs.existsSync(file)) return `kono-media://local?path=${encodeURIComponent(file)}`
+    if (profile.platform !== 'youtube') return
+    const avatar = JSON.parse(fs.readFileSync(path.join(clientPath, 'avatar-youtube.json'), 'utf-8'))
+    if (avatar.channel === profile.channel && typeof avatar.image === 'string') {
+      const image = URL.parse(avatar.image)
+      if (image?.protocol === 'https:' && !image.username && !image.password && !image.port &&
+          ['yt3.googleusercontent.com', 'yt3.ggpht.com'].includes(image.hostname)) return image.href
+    }
+  } catch {
+    // Older clients and clients without an avatar display their initials.
+  }
+}
+
+export function saveClientAvatar(clientPath: string, platform: ClientPlatform, channel: string, image: Buffer): boolean {
+  const current = selectedProfile(readClientLinks(clientPath))
+  if (current?.platform !== platform || current.channel !== channel) return false
+  const target = clientAvatarPath(clientPath, platform, channel)
+  fs.mkdirSync(path.dirname(target), { recursive: true })
+  fs.writeFileSync(target, image)
+  return true
+}
+
+export function getClientAvatarTarget(clientFolder: string) {
+  const clientPath = workspaceItemPath(getClientsRoot(), clientFolder)
+  if (readClientAvatar(clientPath)) return
+  const profile = selectedProfile(readClientLinks(clientPath))
+  if (!profile) return
+  const { platform, channel } = profile
+  const url = new URL(channel)
+  const profilePath = url.pathname.match(socialProfilePath[platform])?.[0]
+  if (!profilePath) return
+  return { clientPath, platform, channel, profilePath }
 }
 
 export function getClientPack(clientFolder: string): ClientPack {

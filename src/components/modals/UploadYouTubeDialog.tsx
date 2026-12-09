@@ -18,6 +18,7 @@ interface UploadYouTubeDialogProps {
   onOpenChange: (open: boolean) => void
   videoPath: string
   videoName: string
+  publicationTitle?: string
 }
 
 export function UploadYouTubeDialog({
@@ -25,8 +26,9 @@ export function UploadYouTubeDialog({
   onOpenChange,
   videoPath,
   videoName,
+  publicationTitle,
 }: UploadYouTubeDialogProps) {
-  const defaultTitle = videoName.replace(/\.[^/.]+$/, '')
+  const defaultTitle = publicationTitle ?? videoName.replace(/\.[^/.]+$/, '')
   const [title, setTitle] = useState(defaultTitle)
   const [description, setDescription] = useState('Video subido desde Kono Workspace')
   const [uploading, setUploading] = useState(false)
@@ -37,7 +39,7 @@ export function UploadYouTubeDialog({
 
   useEffect(() => {
     if (open) {
-      setTitle(videoName.replace(/\.[^/.]+$/, ''))
+      setTitle(defaultTitle)
       setDescription('Video subido desde Kono Workspace')
       setUploading(false)
       setProgress(0)
@@ -45,7 +47,7 @@ export function UploadYouTubeDialog({
       setUploadedUrl(null)
       setErrorMsg(null)
     }
-  }, [open, videoName])
+  }, [open, defaultTitle])
 
   const handleUpload = async () => {
     if (!title.trim()) {
@@ -100,7 +102,7 @@ export function UploadYouTubeDialog({
         {!uploadedUrl ? (
           <div className="space-y-3">
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-[#9BA1A6]">Título del vídeo</label>
+              <label className="text-xs font-medium text-soft">Título del vídeo</label>
               <Input
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
@@ -110,21 +112,21 @@ export function UploadYouTubeDialog({
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-[#9BA1A6]">Descripción</label>
+              <label className="text-xs font-medium text-soft">Descripción</label>
               <textarea
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 disabled={uploading}
                 rows={3}
-                className="w-full rounded-md border border-white/[0.08] bg-[#0E0F12] px-3 py-2 text-xs text-[#EDEDEF] placeholder:text-[#6B7280] focus:border-blue-500/60 focus:outline-none disabled:opacity-50"
+                className="w-full rounded-md border border-white/[0.08] bg-inset px-3 py-2 text-xs text-foreground placeholder:text-dim focus:border-blue-500/60 focus:outline-none disabled:opacity-50"
               />
             </div>
 
             {uploading && (
-              <div className="space-y-1.5 rounded-lg border border-white/[0.06] bg-[#0E0F12] p-3">
+              <div className="space-y-1.5 rounded-lg border border-white/[0.06] bg-inset p-3">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-[#9BA1A6]">{statusText}</span>
-                  <span className="font-mono text-[#EDEDEF]">{progress}%</span>
+                  <span className="text-soft">{statusText}</span>
+                  <span className="font-mono text-foreground">{progress}%</span>
                 </div>
                 <Progress value={progress} />
               </div>

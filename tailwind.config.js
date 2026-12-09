@@ -12,6 +12,12 @@ export default {
         mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
       },
       colors: {
+        canvas: "#121310",
+        surface: "#1B1D18",
+        raised: "#242720",
+        inset: "#151711",
+        dim: "#969C8D",
+        soft: "#B9BEB0",
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
