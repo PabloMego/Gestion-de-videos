@@ -1,0 +1,194 @@
+import { contextBridge, ipcRenderer } from 'electron'
+import type {
+  AppSettings,
+  ClientInfo,
+  CompletedVideoInfo,
+  GlobalSummaryItem,
+  GoogleAuthStatus,
+  PomodoroStats,
+  ProjectInfo,
+  ProjectStatus,
+  ReferenceFileInfo,
+  UploadProgressEvent,
+  UploadResult,
+  VideoFileInfo,
+} from './types'
+
+export interface KonoApi {
+  // Clients
+  listClients: () => Promise<ClientInfo[]>
+  createClient: (name: string) => Promise<ClientInfo>
+  renameClient: (oldFolderName: string, newName: string) => Promise<ClientInfo>
+  deleteClient: (folderName: string) => Promise<void>
+
+  // Projects
+  listProjects: (clientFolder: string) => Promise<{ pending: ProjectInfo[]; completed: CompletedVideoInfo[] }>
+  createProject: (clientFolder: string, projectName: string) => Promise<ProjectInfo>
+  importCompletedVideos: (clientFolder: string) => Promise<number>
+  setProjectStatus: (
+    clientFolder: string,
+    projectFolder: string,
+    status: ProjectStatus
+  ) => Promise<{ movedToCompleted: boolean }>
+  restoreProjectToPending: (clientFolder: string, projectFolder: string) => Promise<void>
+  deleteProject: (clientFolder: string, projectFolder: string) => Promise<void>
+  deleteCompletedItem: (clientFolder: string, itemPath: string, itemName: string) => Promise<void>
+
+  // Videos & Thumbnails
+  listProjectVideos: (projectPath: string) => Promise<{ normal: VideoFileInfo[]; watermark: VideoFileInfo[] }>
+  getThumbnail: (videoPath: string) => Promise<string | null>
+  getGlobalSummary: () => Promise<GlobalSummaryItem[]>
+
+  // References
+  listReferences: (targetDir: string) => Promise<ReferenceFileInfo[]>
+  addReferences: (targetDir: string) => Promise<number>
+  deleteReference: (filePath: string) => Promise<void>
+
+  // Notes
+  getClientNotes: (clientFolder: string) => Promise<string>
+  saveClientNotes: (clientFolder: string, content: string) => Promise<void>
+
+  // Motion Graphics
+  getMotionGraphics: (clientFolder: string) => Promise<{
+    folderPath: string
+    description: string
+    files: Array<{ fileName: string; filePath: string; isVideo: boolean; isImage: boolean; sizeBytes: number }>
+  }>
+  saveMotionGraphicsDescription: (clientFolder: string, description: string) => Promise<void>
+
+  // Project Page Meta (Title & Thumbnail & Paid)
+  getProjectMeta: (projectPath: string) => Promise<{ youtubeTitle: string; thumbnailPath: string | null; paid?: boolean }>
+  saveProjectMeta: (
+    projectPath: string,
+    meta: { youtubeTitle?: string; thumbnailPath?: string | null; paid?: boolean }
+  ) => Promise<{ youtubeTitle: string; thumbnailPath: string | null; paid?: boolean }>
+  selectProjectThumbnail: (projectPath: string) => Promise<string | null>
+
+  // Client Pack
+  getClientPack: (clientFolder: string) => Promise<{ total: number; completed: number; paid?: boolean }>
+  saveClientPack: (
+    clientFolder: string,
+    pack: { total: number; completed: number; paid?: boolean }
+  ) => Promise<{ total: number; completed: number; paid?: boolean }>
+
+  // Shell & OS
+  openInExplorer: (targetPath: string) => Promise<void>
+  openFile: (filePath: string) => Promise<void>
+  openExternalUrl: (url: string) => Promise<void>
+  copyToClipboard: (text: string) => Promise<void>
+
+  // Settings & Cache
+  getSettings: () => Promise<AppSettings>
+  saveSettings: (partial: Partial<AppSettings>) => Promise<AppSettings>
+  selectClientsRootFolder: () => Promise<string | null>
+  selectGoogleSecretFile: () => Promise<string | null>
+  getThumbCacheStats: () => Promise<{ count: number; sizeBytes: number }>
+  clearThumbCache: () => Promise<void>
+
+  // Pomodoro
+  getPomodoroStats: () => Promise<PomodoroStats>
+  savePomodoroStats: (stats: PomodoroStats) => Promise<PomodoroStats>
+
+  // Google Auth & Uploads
+  getGoogleAuthStatus: () => Promise<GoogleAuthStatus>
+  connectGoogleService: (service: 'youtube' | 'drive') => Promise<GoogleAuthStatus>
+  disconnectGoogleService: (service: 'youtube' | 'drive') => Promise<GoogleAuthStatus>
+  uploadToYouTube: (params: {
+    uploadId: string
+    videoPath: string
+    title: string
+    description: string
+  }) => Promise<UploadResult>
+  uploadToDrive: (params: {
+    uploadId: string
+    filePath: string
+    fileName?: string
+  }) => Promise<UploadResult>
+
+  // Window controls
+  windowMinimize: () => Promise<void>
+  windowMaximize: () => Promise<void>
+  windowClose: () => Promise<void>
+
+  // Events
+  onWorkspaceChanged: (callback: () => void) => () => void
+  onUploadProgress: (callback: (evt: UploadProgressEvent) => void) => () => void
+}
+
+const api: KonoApi = {
+  listClients: () => ipcRenderer.invoke('clients:list'),
+  createClient: (name) => ipcRenderer.invoke('clients:create', name),
+  renameClient: (oldFolderName, newName) => ipcRenderer.invoke('clients:rename', oldFolderName, newName),
+  deleteClient: (folderName) => ipcRenderer.invoke('clients:delete', folderName),
+
+  listProjects: (clientFolder) => ipcRenderer.invoke('projects:list', clientFolder),
+  createProject: (clientFolder, projectName) => ipcRenderer.invoke('projects:create', clientFolder, projectName),
+  importCompletedVideos: (clientFolder) => ipcRenderer.invoke('projects:importCompleted', clientFolder),
+  setProjectStatus: (clientFolder, projectFolder, status) =>
+    ipcRenderer.invoke('projects:setStatus', clientFolder, projectFolder, status),
+  restoreProjectToPending: (clientFolder, projectFolder) =>
+    ipcRenderer.invoke('projects:restore', clientFolder, projectFolder),
+  deleteProject: (clientFolder, projectFolder) => ipcRenderer.invoke('projects:delete', clientFolder, projectFolder),
+  deleteCompletedItem: (clientFolder, itemPath, itemName) =>
+    ipcRenderer.invoke('projects:deleteCompletedItem', clientFolder, itemPath, itemName),
+
+  listProjectVideos: (projectPath) => ipcRenderer.invoke('videos:listProject', projectPath),
+  getThumbnail: (videoPath) => ipcRenderer.invoke('videos:thumbnail', videoPath),
+  getGlobalSummary: () => ipcRenderer.invoke('summary:global'),
+
+  listReferences: (targetDir) => ipcRenderer.invoke('references:list', targetDir),
+  addReferences: (targetDir) => ipcRenderer.invoke('references:add', targetDir),
+  deleteReference: (filePath) => ipcRenderer.invoke('references:delete', filePath),
+
+  getClientNotes: (clientFolder) => ipcRenderer.invoke('notes:get', clientFolder),
+  saveClientNotes: (clientFolder, content) => ipcRenderer.invoke('notes:save', clientFolder, content),
+
+  getMotionGraphics: (clientFolder) => ipcRenderer.invoke('mg:get', clientFolder),
+  saveMotionGraphicsDescription: (clientFolder, description) =>
+    ipcRenderer.invoke('mg:saveDescription', clientFolder, description),
+
+  getProjectMeta: (projectPath) => ipcRenderer.invoke('projectMeta:get', projectPath),
+  saveProjectMeta: (projectPath, meta) => ipcRenderer.invoke('projectMeta:save', projectPath, meta),
+  selectProjectThumbnail: (projectPath) => ipcRenderer.invoke('projectMeta:selectThumbnail', projectPath),
+
+  getClientPack: (clientFolder) => ipcRenderer.invoke('pack:get', clientFolder),
+  saveClientPack: (clientFolder, pack) => ipcRenderer.invoke('pack:save', clientFolder, pack),
+
+  openInExplorer: (targetPath) => ipcRenderer.invoke('shell:openExplorer', targetPath),
+  openFile: (filePath) => ipcRenderer.invoke('shell:openFile', filePath),
+  openExternalUrl: (url) => ipcRenderer.invoke('shell:openExternal', url),
+  copyToClipboard: (text) => ipcRenderer.invoke('shell:copyClipboard', text),
+
+  getSettings: () => ipcRenderer.invoke('settings:get'),
+  saveSettings: (partial) => ipcRenderer.invoke('settings:save', partial),
+  selectClientsRootFolder: () => ipcRenderer.invoke('settings:selectClientsRoot'),
+  selectGoogleSecretFile: () => ipcRenderer.invoke('settings:selectGoogleSecret'),
+  getThumbCacheStats: () => ipcRenderer.invoke('cache:stats'),
+  clearThumbCache: () => ipcRenderer.invoke('cache:clear'),
+
+  getPomodoroStats: () => ipcRenderer.invoke('pomodoro:getStats'),
+  savePomodoroStats: (stats) => ipcRenderer.invoke('pomodoro:saveStats', stats),
+
+  getGoogleAuthStatus: () => ipcRenderer.invoke('google:status'),
+  connectGoogleService: (service) => ipcRenderer.invoke('google:connect', service),
+  disconnectGoogleService: (service) => ipcRenderer.invoke('google:disconnect', service),
+  uploadToYouTube: (params) => ipcRenderer.invoke('google:uploadYouTube', params),
+  uploadToDrive: (params) => ipcRenderer.invoke('google:uploadDrive', params),
+
+  windowMinimize: () => ipcRenderer.invoke('window:minimize'),
+  windowMaximize: () => ipcRenderer.invoke('window:maximize'),
+  windowClose: () => ipcRenderer.invoke('window:close'),
+
+  onWorkspaceChanged: (callback) => {
+    const listener = () => callback()
+    ipcRenderer.on('workspace:changed', listener)
+    return () => ipcRenderer.removeListener('workspace:changed', listener)
+  },
+  onUploadProgress: (callback) => {
+    const listener = (_event: Electron.IpcRendererEvent, data: UploadProgressEvent) => callback(data)
+    ipcRenderer.on('upload:progress', listener)
+    return () => ipcRenderer.removeListener('upload:progress', listener)
+  },
+}
+
+contextBridge.exposeInMainWorld('konoApi', api)

@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dist-electron/
+release/
+*.log
+client_secret.json
+token.pickle
+drive_token.pickle
+.env
