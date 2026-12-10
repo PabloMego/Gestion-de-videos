@@ -922,10 +922,28 @@ export function getGlobalSummary(): GlobalSummaryItem[] {
   return items
 }
 
+function findMotionGraphicsRenders(folder: string, insideOut = false): string[] {
+  const renders: string[] = []
+  for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+    const entryPath = path.join(folder, entry.name)
+    if (entry.isDirectory() && entry.name !== 'node_modules' && !entry.name.startsWith('.')) {
+      renders.push(...findMotionGraphicsRenders(entryPath, insideOut || entry.name.toLowerCase() === 'out'))
+    } else if (insideOut && entry.isFile() && isMotionGraphicsVideo(entry.name)) {
+      renders.push(entryPath)
+    }
+  }
+  return renders
+}
+
+function isMotionGraphicsVideo(fileName: string): boolean {
+  const extension = path.extname(fileName).toLowerCase()
+  return VIDEO_EXTS.has(extension) || extension === '.webm' || extension === '.m4v'
+}
+
 export function getMotionGraphics(clientFolder: string): {
   folderPath: string
   description: string
-  files: Array<{ fileName: string; filePath: string; isVideo: boolean; isImage: boolean; sizeBytes: number }>
+  files: Array<{ fileName: string; filePath: string; sizeBytes: number }>
 } {
   const clientPath = path.join(getClientsRoot(), clientFolder)
   const mgDir = path.join(clientPath, 'Motion Graphics')
@@ -937,18 +955,14 @@ export function getMotionGraphics(clientFolder: string): {
   const descPath = path.join(mgDir, 'descripcion.txt')
   const description = fs.existsSync(descPath) ? fs.readFileSync(descPath, 'utf-8') : ''
 
-  const entries = fs.readdirSync(mgDir, { withFileTypes: true })
-  const files = entries
-    .filter((e) => e.isFile() && e.name !== 'descripcion.txt')
-    .map((e) => {
-      const filePath = path.join(mgDir, e.name)
-      const ext = path.extname(e.name).toLowerCase()
-      const stat = fs.statSync(filePath)
+  const files = findMotionGraphicsRenders(mgDir)
+    .flatMap((filePath) => {
+      const fileName = path.basename(filePath)
+      const stat = fs.statSync(filePath, { throwIfNoEntry: false })
+      if (!stat?.isFile()) return []
       return {
-        fileName: e.name,
+        fileName,
         filePath,
-        isVideo: VIDEO_EXTS.has(ext),
-        isImage: ext === '.jpg' || ext === '.jpeg' || ext === '.png',
         sizeBytes: stat.size,
       }
     })

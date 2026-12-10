@@ -59,7 +59,7 @@ export interface KonoApi {
   getMotionGraphics: (clientFolder: string) => Promise<{
     folderPath: string
     description: string
-    files: Array<{ fileName: string; filePath: string; isVideo: boolean; isImage: boolean; sizeBytes: number }>
+    files: Array<{ fileName: string; filePath: string; sizeBytes: number }>
   }>
   saveMotionGraphicsDescription: (clientFolder: string, description: string) => Promise<void>
 

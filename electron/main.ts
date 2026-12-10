@@ -363,11 +363,6 @@ function registerIpcHandlers(): void {
     const chosen = res.filePaths[0]
     saveAppSettings({ clientsRootPath: chosen })
     startWorkspaceWatcher()
-    startAppUpdates((version) => {
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('updates:downloaded', version)
-      }
-    })
     return chosen
   })
   ipcMain.handle('settings:selectGoogleSecret', async () => {
@@ -492,6 +487,11 @@ if (!gotSingleInstanceLock) {
     registerIpcHandlers()
     createWindow()
     startWorkspaceWatcher()
+    startAppUpdates((version) => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('updates:downloaded', version)
+      }
+    })
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) {

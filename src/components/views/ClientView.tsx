@@ -118,7 +118,7 @@ export function ClientView({
   const [savedMgDesc, setSavedMgDesc] = useState('')
   const [savingMgDesc, setSavingMgDesc] = useState(false)
   const [mgFiles, setMgFiles] = useState<
-    Array<{ fileName: string; filePath: string; isVideo: boolean; isImage: boolean; sizeBytes: number }>
+    Array<{ fileName: string; filePath: string; sizeBytes: number }>
   >([])
 
   // Client Pack state
@@ -1085,18 +1085,31 @@ export function ClientView({
           </div>
 
           <div className="space-y-2.5">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-dim">
-              Archivos en Motion Graphics ({mgFiles.length})
-            </h4>
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-dim">
+                Archivos en Motion Graphics ({mgFiles.length})
+              </h4>
+              <Button size="sm" variant="ghost" onClick={async () => {
+                try {
+                  const { files } = await window.konoApi.getMotionGraphics(client.folderName)
+                  setMgFiles(files)
+                } catch {
+                  toast.error('No se pudieron actualizar los archivos de Motion Graphics.')
+                }
+              }}>
+                <RotateCcw className="h-3.5 w-3.5" />
+                Actualizar archivos
+              </Button>
+            </div>
 
             {mgFiles.length === 0 ? (
               <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-white/[0.08] bg-inset py-10 text-center">
                 <Sparkles className="mb-2 h-7 w-7 text-[#525866]" />
                 <p className="text-xs font-medium text-soft">
-                  No hay archivos en la carpeta Motion Graphics
+                  No hay vídeos exportados
                 </p>
                 <p className="mt-1 text-[11px] text-dim">
-                  Abre la carpeta para guardar tus renders, assets o plantillas de Remotion.
+                  Los vídeos exportados en las carpetas out aparecen aquí.
                 </p>
               </div>
             ) : (
@@ -1111,27 +1124,17 @@ export function ClientView({
                       onClick={() => window.konoApi.openFile(f.filePath)}
                       className="relative aspect-video w-full overflow-hidden bg-canvas"
                     >
-                      {f.isVideo ? (
-                        <VideoThumbnail videoPath={f.filePath} alt={f.fileName} />
-                      ) : f.isImage ? (
-                        <img
-                          src={mediaUrl(f.filePath)}
-                          alt={f.fileName}
-                          loading="lazy"
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center text-[#525866]">
-                          <FileText className="h-7 w-7" />
-                        </div>
-                      )}
+                      <VideoThumbnail videoPath={f.filePath} alt={f.fileName} />
                     </button>
                     <div className="flex items-center justify-between gap-2 p-3">
                       <div className="min-w-0">
                         <p className="truncate text-xs font-medium text-foreground" title={f.fileName}>
                           {f.fileName}
                         </p>
-                        <p className="text-[11px] text-dim">{formatBytes(f.sizeBytes)}</p>
+                        <p className="truncate text-[11px] text-dim" title={f.filePath}>
+                          {f.filePath.slice(mgFolderPath.length + 1).split(/[\\/]/).slice(0, -1).join(' / ') || 'Motion Graphics'}
+                          {' · '}{formatBytes(f.sizeBytes)}
+                        </p>
                       </div>
                       <Button
                         size="sm"
