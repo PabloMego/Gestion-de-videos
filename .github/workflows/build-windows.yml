@@ -23,15 +23,11 @@ jobs:
       - run: npm ci
       - name: Set build version
         run: |
-          $base = (Get-Content package.json -Raw | ConvertFrom-Json).version.Split('.')
-          $patch = [int]$base[2] + [int]$env:GITHUB_RUN_NUMBER - 1
-          $version = "$($base[0]).$($base[1]).$patch"
-          if ($version -ne ($base -join '.')) {
-            npm version $version --no-git-tag-version
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid version' }
           "KONO_VERSION=$version" >> $env:GITHUB_ENV
       - run: npm run dist -- --publish never
+      - run: node --test tests/production.test.cjs tests/reference-links.test.cjs tests/local-video.test.cjs
       - name: Prepare update manifest
         run: |
           $installer = Get-Item "release/Kono-Workspace-Setup-$env:KONO_VERSION.exe"
