@@ -19,7 +19,26 @@ import type {
   VideoFileInfo,
 } from './types'
 
+import type { ClientProfile, ProductionDetails, MotionRecord, MotionSpec } from './types'
+import type { getManual, reserveMotionVersion } from './production'
+
 export interface KonoApi {
+  listSourceVideos: (folder: string, project: string) => Promise<VideoFileInfo[]>
+  getApprovedPackCount: (folder: string) => Promise<number>
+  attachMotionReferences: (folder: string) => Promise<number>
+  getClientProfile: (folder: string) => Promise<ClientProfile>
+  saveClientProfile: (folder: string, profile: ClientProfile) => Promise<ClientProfile>
+  setClientProfileAvatar: (folder: string, remove: boolean) => Promise<ClientProfile | null>
+  getProduction: (folder: string, project: string, status: ProjectStatus) => Promise<ProductionDetails>
+  saveProduction: (folder: string, project: string, data: ProductionDetails) => Promise<ProductionDetails>
+  chooseCapcutFolder: () => Promise<string | null>
+  getStyleManual: (folder: string) => Promise<ReturnType<typeof getManual>>
+  saveStyleManual: (folder: string, content: string) => Promise<void>
+  listMotions: (folder: string) => Promise<MotionRecord[]>
+  createMotion: (folder: string, name: string, description: string, category: string, spec: MotionSpec) => Promise<MotionRecord>
+  updateMotion: (folder: string, id: string, update: Partial<MotionRecord>) => Promise<void>
+  reserveMotionVersion: (folder: string, name: string, id: string, notes: string) => Promise<ReturnType<typeof reserveMotionVersion>>
+
   // Clients
   listClients: () => Promise<ClientInfo[]>
   createClient: (name: string, setup?: ClientSetup) => Promise<ClientInfo>
@@ -128,6 +147,21 @@ export interface KonoApi {
 }
 
 const api: KonoApi = {
+  listSourceVideos: (folder, project) => ipcRenderer.invoke('production:sources', folder, project),
+  getApprovedPackCount: (folder) => ipcRenderer.invoke('production:packApproved', folder),
+  attachMotionReferences: (folder) => ipcRenderer.invoke('motion:attach', folder),
+  getClientProfile: (folder) => ipcRenderer.invoke('production:profile', folder),
+  saveClientProfile: (folder, data) => ipcRenderer.invoke('production:saveProfile', folder, data),
+  setClientProfileAvatar: (folder, remove) => ipcRenderer.invoke('production:avatar', folder, remove),
+  getProduction: (folder, project, status) => ipcRenderer.invoke('production:get', folder, project, status),
+  saveProduction: (folder, project, data) => ipcRenderer.invoke('production:save', folder, project, data),
+  chooseCapcutFolder: () => ipcRenderer.invoke('production:chooseFolder'),
+  getStyleManual: (folder) => ipcRenderer.invoke('motion:manual', folder),
+  saveStyleManual: (folder, content) => ipcRenderer.invoke('motion:saveManual', folder, content),
+  listMotions: (folder) => ipcRenderer.invoke('motion:list', folder),
+  createMotion: (folder, name, description, category, spec) => ipcRenderer.invoke('motion:create', folder, name, description, category, spec),
+  updateMotion: (folder, id, update) => ipcRenderer.invoke('motion:update', folder, id, update),
+  reserveMotionVersion: (folder, name, id, notes) => ipcRenderer.invoke('motion:reserve', folder, name, id, notes),
   listClients: () => ipcRenderer.invoke('clients:list'),
   createClient: (name, setup) => ipcRenderer.invoke('clients:create', name, setup),
   renameClient: (oldFolderName, newName) => ipcRenderer.invoke('clients:rename', oldFolderName, newName),

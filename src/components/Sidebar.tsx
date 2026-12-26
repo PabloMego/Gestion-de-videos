@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   FolderOpen,
   LayoutDashboard,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   Search,
   Settings,
@@ -53,14 +55,15 @@ export function Sidebar({
   pomodoroTimeText,
 }: SidebarProps) {
   const [search, setSearch] = useState('')
+  const [collapsed,setCollapsed] = useState(false)
   const searchInput = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     const focusSearch = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return
       event.preventDefault()
-      searchInput.current?.focus()
-      searchInput.current?.select()
+      setCollapsed(false)
+      requestAnimationFrame(() => { searchInput.current?.focus(); searchInput.current?.select() })
     }
     window.addEventListener('keydown', focusSearch)
     return () => window.removeEventListener('keydown', focusSearch)
@@ -75,11 +78,12 @@ export function Sidebar({
   }, [clients, search])
 
   return (
-    <aside aria-label="Navegación de Kono Workspace" className="flex h-full w-[232px] shrink-0 flex-col border-r border-white/[0.08] bg-inset xl:w-[248px]">
+    <aside aria-label="Navegación de Kono Workspace" className={cn("flex h-full shrink-0 flex-col border-r border-white/[0.08] bg-inset",collapsed?"w-[60px]":"w-[232px] xl:w-[248px]")}>
+      <button type="button" className="mx-3 mt-2 flex h-8 items-center justify-center gap-2 rounded-lg text-xs text-soft hover:bg-white/5" onClick={() => { setCollapsed(!collapsed); setSearch("") }} aria-label={collapsed?"Expandir navegación":"Plegar navegación"} title={collapsed?"Expandir navegación":"Plegar navegación"}>{collapsed?<PanelLeftOpen className="h-4 w-4"/>:<><PanelLeftClose className="h-4 w-4"/> Plegar</>}</button>
       {/* Primary Navigation */}
       <nav aria-label="Principal" className="space-y-1 px-3 py-4">
         <button
-          onClick={onSelectHome}
+          title="Inicio" aria-label="Inicio" onClick={onSelectHome}
           aria-current={activeSection === 'home' ? 'page' : undefined}
           className={cn(
             'flex h-10 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-ring',
@@ -89,11 +93,11 @@ export function Sidebar({
           )}
         >
           <LayoutDashboard className="h-4 w-4" />
-          <span>Inicio</span>
+          {!collapsed && <span>Inicio</span>}
         </button>
 
         <button
-          onClick={onSelectPomodoro}
+          title="Pomodoro" aria-label="Pomodoro" onClick={onSelectPomodoro}
           aria-current={activeSection === 'pomodoro' ? 'page' : undefined}
           className={cn(
             'flex h-10 w-full items-center justify-between rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-ring',
@@ -104,9 +108,9 @@ export function Sidebar({
         >
           <span className="flex items-center gap-2.5">
             <Timer className="h-4 w-4" />
-            <span>Pomodoro</span>
+            {!collapsed && <span>Pomodoro</span>}
           </span>
-          {pomodoroRunning && (
+          {pomodoroRunning && !collapsed && (
             <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-400">
               {pomodoroTimeText}
             </span>
@@ -114,7 +118,7 @@ export function Sidebar({
         </button>
 
         <button
-          onClick={onSelectSettings}
+          title="Ajustes" aria-label="Ajustes" onClick={onSelectSettings}
           aria-current={activeSection === 'settings' ? 'page' : undefined}
           className={cn(
             'flex h-10 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-ring',
@@ -124,14 +128,14 @@ export function Sidebar({
           )}
         >
           <Settings className="h-4 w-4" />
-          <span>Ajustes</span>
+          {!collapsed && <span>Ajustes</span>}
         </button>
       </nav>
 
       <div className="mx-2.5 h-px bg-white/[0.06]" />
 
       {/* Clients Header + Search + Create */}
-      <div className="space-y-2.5 px-3 pb-3 pt-4">
+      {collapsed ? <Button title="Nuevo cliente" aria-label="Nuevo cliente" variant="ghost" size="icon" className="mx-auto my-2" onClick={onCreateClientClick}><Plus className="h-4 w-4"/></Button> : <div className="space-y-2.5 px-3 pb-3 pt-4">
         <div className="flex items-center justify-between px-1">
           <span className="text-xs font-semibold text-soft">
             Clientes <span className="ml-1 font-normal text-dim">{clients.length}</span>
@@ -162,6 +166,7 @@ export function Sidebar({
         </div>
       </div>
 
+      }
       {/* Clients List */}
       <div className="flex-1 overflow-y-auto px-2 pb-2">
         {filteredClients.length === 0 ? (
@@ -176,10 +181,10 @@ export function Sidebar({
                 <ContextMenu key={client.folderName}>
                   <ContextMenuTrigger asChild>
                     <button
-                      onClick={() => onSelectClient(client.folderName)}
+                      title={client.displayName} aria-label={client.displayName} onClick={() => onSelectClient(client.folderName)}
                       aria-current={isSelected ? 'page' : undefined}
                       className={cn(
-                        'group flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-sm transition-colors focus-visible:outline focus-visible:outline-ring',
+                        'group flex w-full items-center justify-between rounded-lg py-2 text-left text-sm transition-colors focus-visible:outline focus-visible:outline-ring', collapsed ? 'justify-center px-0' : 'px-2.5',
                         isSelected
                           ? 'bg-primary/10 text-foreground ring-1 ring-inset ring-primary/20'
                           : 'text-soft hover:bg-white/[0.04] hover:text-foreground'
@@ -187,9 +192,9 @@ export function Sidebar({
                     >
                       <span className="flex min-w-0 items-center gap-2">
                         <ClientAvatar name={client.displayName} url={client.avatarUrl} className="h-7 w-7 rounded-lg text-[11px]" />
-                        <span className="truncate font-medium">{client.displayName}</span>
+                        {!collapsed && <span className="truncate font-medium">{client.displayName}</span>}
                       </span>
-                      {client.pendingCount > 0 && (
+                      {!collapsed && client.pendingCount > 0 && (
                         <span
                           className={cn(
                             'ml-2 shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium',

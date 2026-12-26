@@ -1,3 +1,4 @@
+import { ProductionPanel } from '@/components/ProductionPanels'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
@@ -17,13 +18,7 @@ import {
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+
 import { ReferencesGrid } from '@/components/ReferencesGrid'
 import { VideoThumbnail } from '@/components/VideoThumbnail'
 import { VideoTaskBoard } from '@/components/VideoTaskBoard'
@@ -59,7 +54,6 @@ export function ProjectPageView({
   const [youtubeTitle, setYoutubeTitle] = useState(projectFolder)
   const [savedTitle, setSavedTitle] = useState(projectFolder)
   const [thumbnailPath, setThumbnailPath] = useState<string | null>(null)
-  const [paid, setPaid] = useState(false)
   const [savingMeta, setSavingMeta] = useState(false)
   const page = useRef<HTMLDivElement>(null)
 
@@ -84,7 +78,6 @@ export function ProjectPageView({
       setYoutubeTitle(meta.youtubeTitle)
       setSavedTitle(meta.youtubeTitle)
       setThumbnailPath(meta.thumbnailPath)
-      setPaid(Boolean(meta.paid))
       setNormalVideos(videos.normal)
       setWatermarkVideos(videos.watermark)
     } catch {
@@ -135,13 +128,6 @@ export function ProjectPageView({
     }
   }
 
-  const handleTogglePaid = async () => {
-    const next = !paid
-    setPaid(next)
-    await window.konoApi.saveProjectMeta(projectPath, { paid: next })
-    toast.success(next ? 'Vídeo marcado como pagado.' : 'Vídeo marcado como sin pagar.')
-  }
-
   const handleOpenRendersSubfolder = async (subfolder: string) => {
     const target = `${projectPath}\\Renders\\${subfolder}`
     try {
@@ -171,9 +157,10 @@ export function ProjectPageView({
             Reproducir
           </span>
         </div>
-        {(video.durationSeconds || video.resolution) && (
+        {(video.durationSeconds || video.resolution || video.fps) && (
           <div className="absolute bottom-2 right-2 flex items-center gap-1.5 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[10px] text-foreground">
             {video.resolution && <span>{video.resolution}</span>}
+            {video.fps && <span>{video.fps} FPS</span>}
             {video.durationSeconds ? <span>{formatDuration(video.durationSeconds)}</span> : null}
           </div>
         )}
@@ -219,30 +206,6 @@ export function ProjectPageView({
 
         <h1 className="workspace-heading break-words" title={projectPath}>{projectFolder}</h1>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={handleTogglePaid}
-            className={
-              paid
-                ? 'h-7 rounded-md border border-emerald-500/30 bg-emerald-500/15 px-2.5 text-xs font-medium text-emerald-300 transition-colors hover:bg-emerald-500/25'
-                : 'h-7 rounded-md border border-white/[0.1] bg-white/[0.04] px-2.5 text-xs font-medium text-soft transition-colors hover:bg-white/[0.08] hover:text-foreground'
-            }
-          >
-            {paid ? 'Pagado' : 'Sin pagar'}
-          </button>
-
-          <Select value={status} onValueChange={(v) => onChangeStatus(v as ProjectStatus)}>
-            <SelectTrigger aria-label="Estado del proyecto" className="w-[130px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="Pendiente">Pendiente</SelectItem>
-              <SelectItem value="Revisión">En revisión</SelectItem>
-              <SelectItem value="Pagado">Pagado</SelectItem>
-              <SelectItem value="Terminado">Terminado</SelectItem>
-            </SelectContent>
-          </Select>
-
           <Button size="sm" variant="secondary" onClick={() => window.konoApi.openInExplorer(projectPath)}>
             <FolderOpen className="h-3.5 w-3.5" />
             Abrir carpeta
@@ -268,6 +231,7 @@ export function ProjectPageView({
 
       <nav aria-label="Secciones del vídeo" className="sticky top-0 z-10 flex flex-wrap gap-1.5 rounded-xl border border-white/[0.08] bg-inset/95 p-1.5 shadow-sm backdrop-blur-md">
         {[
+          { id: 'produccion', label: 'Producción', icon: ListTodo },
           { id: 'publicacion', label: 'Publicación', icon: ImageIcon },
           { id: 'tareas', label: 'Tareas', icon: ListTodo },
           { id: 'renders', label: 'Renders', icon: Film },
@@ -285,6 +249,7 @@ export function ProjectPageView({
         ))}
       </nav>
 
+      <ProductionPanel key={projectPath} folder={clientFolder} project={projectFolder} status={status} onArchive={() => onChangeStatus("Terminado")} />
       {/* Título, Miniatura y Preview de YouTube */}
       <section id="video-publicacion" className="workspace-panel grid scroll-mt-14 grid-cols-1 items-start gap-5 p-4 sm:p-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:grid-rows-[auto_1fr]">
         <div className="min-w-0 space-y-4 rounded-xl border border-white/[0.07] bg-inset p-4">

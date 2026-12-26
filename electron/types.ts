@@ -18,6 +18,7 @@ export interface ProjectInfo {
   clientFolder: string
   path: string
   status: ProjectStatus
+  details?: ProductionDetails
   archived: boolean
   videoCount: number
   hasWatermarkVideo: boolean
@@ -36,6 +37,7 @@ export interface VideoFileInfo {
   modifiedAt: number
   durationSeconds?: number
   resolution?: string
+  fps?: number
 }
 
 export interface CompletedVideoInfo {
@@ -83,6 +85,7 @@ export interface GlobalSummaryItem {
   projectFolder: string
   projectPath: string
   status: ProjectStatus
+  details?: ProductionDetails
   previewVideoPath: string | null
   customThumbnailPath?: string | null
   videoCount: number
@@ -133,4 +136,21 @@ export interface ClientSetup {
     | { type: 'none' }
     | { type: 'single'; title: string; paid: boolean }
     | { type: 'pack'; total: number; paid: boolean }
+}
+
+export interface ClientProfile {
+  email: string; whatsapp: string; paymentTerms: string; preferences: string
+  x: string; kick: string; facebook: string; discord: string; customLinks: string; avatarFile: string
+}
+export interface ProductionDetails {
+  production: 'Esperando material' | 'Pendiente' | 'En edición' | 'En revisión' | 'Entregado' | 'Archivado'
+  payment: 'Gratuito' | 'Pendiente' | 'Parcial' | 'Pagado'
+  dueDate: string; briefing: string; capcutFolder: string; notes: string; deliveryUrl: string; approved: boolean; timestamps: string; packIncluded: boolean
+}
+export interface MotionSpec { resolution: string; fps: number; format: 'MP4' | 'MOV' | 'WebM'; alpha: boolean }
+export interface MotionVersion { id: string; folder: string; notes: string; createdAt: number; files: string[]; media?: Record<string, { durationSeconds?: number; resolution?: string; fps?: number }> }
+export interface MotionRecord {
+  id: string; name: string; description: string; category: string; spec: MotionSpec
+  state: 'Pendiente' | 'En producción' | 'En revisión' | 'Aprobado'
+  archived: boolean; finalVersion: string; projectLink: string; projectPath?: string; versions: MotionVersion[]
 }

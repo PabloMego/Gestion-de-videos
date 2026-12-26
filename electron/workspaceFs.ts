@@ -10,6 +10,7 @@ import {
   upsertClientRecord,
   upsertProjectRecord,
 } from './db'
+import { ensureMotionWorkspace, getProduction, manualAvatar } from './production'
 import { probeVideo } from './ffmpeg'
 import type {
   ClientInfo,
@@ -282,7 +283,7 @@ export function listClients(): ClientInfo[] {
       completedCount,
       referencesCount,
       hasNotes,
-      avatarUrl: readClientAvatar(clientPath),
+      avatarUrl: (() => { try { return manualAvatar(clientPath) || readClientAvatar(clientPath) } catch { return readClientAvatar(clientPath) } })(),
     })
   }
 
@@ -325,6 +326,7 @@ export function createClient(name: string, setup?: ClientSetup): ClientInfo {
     fs.mkdirSync(path.join(clientPath, 'Referencias'), { recursive: true })
     fs.mkdirSync(path.join(clientPath, 'Motion Graphics'), { recursive: true })
     fs.writeFileSync(path.join(clientPath, 'Motion Graphics', 'descripcion.txt'), '', 'utf-8')
+    ensureMotionWorkspace(clientPath)
     fs.writeFileSync(path.join(clientPath, ESTADOS_ARCHIVO), JSON.stringify({}, null, 4), 'utf-8')
     fs.writeFileSync(path.join(clientPath, 'notas.txt'), '', 'utf-8')
 
@@ -478,7 +480,8 @@ export function listProjects(clientFolder: string): {
         hasFinalVideo,
         previewVideoPath,
         customThumbnailPath: meta.thumbnailPath,
-        paid: meta.paid ?? status === 'Pagado',
+        paid: Boolean(meta.paid || status === 'Pagado'),
+        details: getProduction(projPath, status, Boolean(meta.paid)),
         updatedAt,
       })
     }
@@ -807,6 +810,7 @@ export async function listProjectVideos(projectPath: string): Promise<{
       modifiedAt: stat.mtimeMs,
       durationSeconds: meta.durationSeconds,
       resolution: meta.resolution,
+      fps: meta.fps,
     }
     if (isWatermark) {
       watermark.push(info)
@@ -833,6 +837,23 @@ export async function listProjectVideos(projectPath: string): Promise<{
   await scanDir(projectPath)
 
   return { normal, watermark }
+}
+
+export async function listSourceVideos(projectPath: string): Promise<VideoFileInfo[]> {
+  const sources: VideoFileInfo[] = []
+  async function visit(dir: string): Promise<void> {
+    if (!fs.statSync(dir,{throwIfNoEntry:false})?.isDirectory() || fs.lstatSync(dir).isSymbolicLink()) return
+    for (const entry of fs.readdirSync(dir,{withFileTypes:true})) {
+      const filePath = path.join(dir,entry.name)
+      if (entry.isDirectory()) await visit(filePath)
+      else if (entry.isFile() && isMotionGraphicsVideo(entry.name)) {
+        const stat = fs.statSync(filePath)
+        sources.push({fileName:entry.name,filePath,isWatermark:false,sizeBytes:stat.size,modifiedAt:stat.mtimeMs,...await probeVideo(filePath)})
+      }
+    }
+  }
+  for (const dir of ['0.archivos','1.imágenes y videos']) await visit(path.join(projectPath,dir))
+  return sources
 }
 
 export function listReferences(targetDir: string): ReferenceFileInfo[] {
@@ -910,6 +931,7 @@ export function getGlobalSummary(): GlobalSummaryItem[] {
           projectFolder: proj.folderName,
           projectPath: proj.path,
           status: proj.status,
+          details: proj.details,
           previewVideoPath: proj.previewVideoPath,
           customThumbnailPath: proj.customThumbnailPath ?? null,
           videoCount: proj.videoCount,
@@ -1292,6 +1314,22 @@ export function getClientAvatarTarget(clientFolder: string) {
   const profilePath = url.pathname.match(socialProfilePath[platform])?.[0]
   if (!profilePath) return
   return { clientPath, platform, channel, profilePath }
+}
+
+export function getApprovedPackCount(clientFolder: string): number {
+  const clientPath = workspaceItemPath(getClientsRoot(), clientFolder)
+  const roots = [path.join(clientPath, 'Videos'), path.join(clientPath, 'Hechos'), path.join(clientPath, 'Hechos', '.proyectos_archivados')]
+  let approved = 0
+  for (const root of roots) {
+    if (!fs.existsSync(root)) continue
+    for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+      if (!entry.isDirectory() || entry.name.startsWith('.')) continue
+      const dir = path.join(root, entry.name)
+      const details = getProduction(dir, 'Pendiente', false)
+      if (details.packIncluded && details.approved) approved++
+    }
+  }
+  return approved
 }
 
 export function getClientPack(clientFolder: string): ClientPack {

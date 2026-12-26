@@ -18,6 +18,7 @@ export interface ProjectInfo {
   clientFolder: string
   path: string
   status: ProjectStatus
+  details?: import('../../electron/types').ProductionDetails
   archived: boolean
   videoCount: number
   hasWatermarkVideo: boolean
@@ -36,6 +37,7 @@ export interface VideoFileInfo {
   modifiedAt: number
   durationSeconds?: number
   resolution?: string
+  fps?: number
 }
 
 export interface CompletedVideoInfo {
@@ -63,6 +65,7 @@ export interface GlobalSummaryItem {
   projectFolder: string
   projectPath: string
   status: ProjectStatus
+  details?: import('../../electron/types').ProductionDetails
   previewVideoPath: string | null
   customThumbnailPath?: string | null
   videoCount: number

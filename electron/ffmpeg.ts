@@ -121,6 +121,7 @@ export async function getVideoThumbnail(videoPath: string): Promise<string | nul
 export interface VideoProbeInfo {
   durationSeconds?: number
   resolution?: string
+  fps?: number
 }
 
 const probeCache = new Map<string, VideoProbeInfo>()
@@ -151,7 +152,7 @@ export async function probeVideo(videoPath: string): Promise<VideoProbeInfo> {
             '-select_streams',
             'v:0',
             '-show_entries',
-            'stream=width,height:format=duration',
+            'stream=width,height,avg_frame_rate:format=duration',
             '-of',
             'json',
             videoPath,
@@ -168,7 +169,9 @@ export async function probeVideo(videoPath: string): Promise<VideoProbeInfo> {
               const duration = parsed.format?.duration ? Math.round(Number(parsed.format.duration)) : undefined
               const resolution =
                 stream?.width && stream?.height ? `${stream.width}x${stream.height}` : undefined
-              resolve({ durationSeconds: duration, resolution })
+              const [numerator, denominator] = String(stream?.avg_frame_rate ?? '').split('/').map(Number)
+              const frameRate = numerator / denominator
+              resolve({ durationSeconds: duration, resolution, fps: Number.isFinite(frameRate) && frameRate > 0 ? Math.round(frameRate * 100) / 100 : undefined })
             } catch {
               resolve({})
             }

@@ -1,3 +1,5 @@
+import { ClientProfilePanel } from '@/components/ProductionPanels'
+import { MotionWorkspacePanel } from '@/components/MotionWorkspacePanel'
 import { useCallback, useEffect, useState } from 'react'
 import {
   CheckCircle2,
@@ -41,13 +43,7 @@ import {
   ContextMenuTrigger,
 } from '@/components/ui/context-menu'
 import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ReferencesGrid } from '@/components/ReferencesGrid'
 import { ClientChannels } from '@/components/ClientChannels'
@@ -122,6 +118,7 @@ export function ClientView({
   >([])
 
   // Client Pack state
+  const [approvedPack, setApprovedPack] = useState(0)
   const [pack, setPack] = useState<{ total: number; completed: number; paid?: boolean }>({
     total: 0,
     completed: 0,
@@ -170,11 +167,12 @@ export function ClientView({
   const loadClientData = useCallback(async () => {
     setLoading(true)
     try {
-      const [projRes, notesRes, mgRes, packRes] = await Promise.all([
+      const [projRes, notesRes, mgRes, packRes, approvedRes] = await Promise.all([
         window.konoApi.listProjects(client.folderName),
         window.konoApi.getClientNotes(client.folderName),
         window.konoApi.getMotionGraphics(client.folderName),
         window.konoApi.getClientPack(client.folderName),
+        window.konoApi.getApprovedPackCount(client.folderName),
       ])
       setPendingProjects(projRes.pending)
       setCompletedItems(projRes.completed)
@@ -185,6 +183,7 @@ export function ClientView({
       setSavedMgDesc(mgRes.description)
       setMgFiles(mgRes.files)
       setPack(packRes)
+      setApprovedPack(approvedRes)
     } catch {
       toast.error('No se pudieron cargar los proyectos del cliente.')
     } finally {
@@ -342,14 +341,6 @@ export function ClientView({
     } catch {
       toast.error('No se pudo actualizar el pack.')
     }
-  }
-
-  const toggleProjectPaid = async (proj: ProjectInfo) => {
-    const nextPaid = !proj.paid
-    await window.konoApi.saveProjectMeta(proj.path, { paid: nextPaid })
-    toast.success(nextPaid ? 'Vídeo marcado como pagado.' : 'Vídeo marcado como sin pagar.')
-    await loadClientData()
-    onWorkspaceMutated()
   }
 
   const handleSaveMgDesc = useCallback(async () => {
@@ -561,19 +552,9 @@ export function ClientView({
                               {proj.folderName}
                             </span>
                             <Badge variant={getStatusBadgeVariant(proj.status)}>
-                              {statusLabel(proj.status)}
+                              {proj.details?.production || statusLabel(proj.status)}
                             </Badge>
-                            <button
-                              type="button"
-                              onClick={() => toggleProjectPaid(proj)}
-                              className={
-                                proj.paid
-                                  ? 'rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300 transition-colors hover:bg-emerald-500/25'
-                                  : 'rounded-full border border-white/[0.1] bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-soft transition-colors hover:bg-white/[0.08] hover:text-foreground'
-                              }
-                            >
-                              {proj.paid ? 'Pagado' : 'Sin pagar'}
-                            </button>
+                            <span className="rounded-full bg-white/5 px-2 py-1 text-[10px] text-soft">{proj.details?.payment || (proj.paid ? 'Pagado' : 'Pendiente')}</span>
                           </div>
                           <p className="mt-1 text-xs text-dim">
                             {proj.videoCount}{' '}
@@ -584,23 +565,6 @@ export function ClientView({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">
-                        <Select
-                          value={proj.status}
-                          onValueChange={(val) =>
-                            handleStatusChange(proj, val as ProjectStatus)
-                          }
-                        >
-                          <SelectTrigger className="w-[130px]">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="Pendiente">Pendiente</SelectItem>
-                            <SelectItem value="Revisión">En revisión</SelectItem>
-                            <SelectItem value="Pagado">Pagado</SelectItem>
-                            <SelectItem value="Terminado">Terminado</SelectItem>
-                          </SelectContent>
-                        </Select>
-
                         <Button
                           size="sm"
                           variant="secondary"
@@ -874,6 +838,7 @@ export function ClientView({
 
         <TabsContent value="ficha">
           <div className="grid items-start gap-4 xl:grid-cols-2">
+            <div className="space-y-4">
             <ClientChannels key={client.folderName} folderName={client.folderName} />
 
             {/* Client Pack Tracker */}
@@ -882,7 +847,7 @@ export function ClientView({
               {pack.total === 0 ? (
                 <div className="flex w-full flex-wrap items-center justify-between gap-2">
                   <span className="text-xs text-soft">
-                    Este cliente va por vídeo. Añade un pack cuando lo contrate.
+                    {pendingProjects.length ? "Este cliente trabaja por vídeo." : "Cliente sin proyecto activo."} Añade un pack cuando lo contrate.
                   </span>
                   <div className="flex items-center gap-1.5">
                     {[3, 4, 5, 10].map((n) => (
@@ -903,32 +868,12 @@ export function ClientView({
                   <div className="flex flex-wrap items-center gap-3">
                     <div className="flex flex-wrap items-center gap-1.5">
                       {Array.from({ length: pack.total }, (_, i) => i + 1).map((num) => {
-                        const done = num <= pack.completed
-                        return (
-                          <button
-                            key={num}
-                            type="button"
-                            onClick={() =>
-                              updatePack({
-                                total: pack.total,
-                                completed: done && num === pack.completed ? num - 1 : num,
-                              })
-                            }
-                            title={`Marcar ${done && num === pack.completed ? num - 1 : num} entregados`}
-                            aria-pressed={done}
-                            className={
-                              done
-                                ? 'flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/20 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-500/40 transition-colors hover:bg-emerald-500/30'
-                                : 'flex h-6 w-6 items-center justify-center rounded-full bg-white/[0.05] text-[11px] font-medium text-dim ring-1 ring-white/[0.08] transition-colors hover:bg-white/[0.1] hover:text-foreground'
-                            }
-                          >
-                            {num}
-                          </button>
-                        )
+                        const done = num <= approvedPack
+                        return <span key={num} className={done ? 'flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/20 text-xs text-emerald-300' : 'flex h-6 w-6 items-center justify-center rounded-full bg-white/5 text-xs text-dim'}>{num}</span>
                       })}
                     </div>
                     <span className="text-xs font-mono text-soft">
-                      {pack.completed} de {pack.total} entregados
+                      {approvedPack} de {pack.total} aprobados
                     </span>
                     <button
                       type="button"
@@ -975,19 +920,22 @@ export function ClientView({
                   </div>
                 </div>
               )}
+              {pack.total > 0 && <p className="text-xs text-soft">Marca los proyectos del pack y su aprobación en Producción.{pack.completed > 0 && ` Registro manual anterior: ${pack.completed} entregados (conservado, sin sumar automáticamente).`}</p>}
               {pack.total > 0 && (
                 <div
                   role="progressbar"
                   aria-label="Vídeos entregados del pack"
                   aria-valuemin={0}
                   aria-valuemax={pack.total}
-                  aria-valuenow={Math.min(pack.completed, pack.total)}
+                  aria-valuenow={Math.min(approvedPack, pack.total)}
                   className="h-1.5 overflow-hidden rounded-full bg-white/[0.07]"
                 >
-                  <div className="h-full rounded-full bg-emerald-400/80 transition-all" style={{ width: `${Math.min(100, pack.completed / pack.total * 100)}%` }} />
+                  <div className="h-full rounded-full bg-emerald-400/80 transition-all" style={{ width: `${Math.min(100, approvedPack / pack.total * 100)}%` }} />
                 </div>
               )}
             </section>
+            </div>
+            <ClientProfilePanel key={client.folderName + "-profile"} folder={client.folderName} onChanged={onWorkspaceMutated} />
           </div>
         </TabsContent>
 
@@ -1038,14 +986,15 @@ export function ClientView({
 
         {/* TAB: MOTION GRAPHICS */}
         <TabsContent value="motion-graphics" className="space-y-4">
+          <MotionWorkspacePanel folder={client.folderName} name={client.displayName} projects={pendingProjects.map(p => p.folderName)} />
           <div className="space-y-3 rounded-xl border border-white/[0.08] bg-surface p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-xs font-semibold text-foreground">
-                  Descripción de Motion Graphics (Remotion)
+                  Descripción anterior (archivo heredado)
                 </h3>
                 <p className="text-[11px] text-dim">
-                  Documenta colores, tipografías, ritmo y estilo de los motion graphics de este cliente. Se guarda en{' '}
+                  Se conserva para no perder la documentación anterior. Se guarda en{' '}
                   <code className="font-mono">Motion Graphics/descripcion.txt</code>.
                 </p>
               </div>
@@ -1087,7 +1036,7 @@ export function ClientView({
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <h4 className="text-xs font-semibold uppercase tracking-wider text-dim">
-                Archivos en Motion Graphics ({mgFiles.length})
+                Renders heredados (carpetas out) ({mgFiles.length})
               </h4>
               <Button size="sm" variant="ghost" onClick={async () => {
                 try {

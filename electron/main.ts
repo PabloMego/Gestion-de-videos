@@ -12,7 +12,7 @@ import {
   saveAppSettings,
   savePomodoroStats,
 } from './db'
-import { clearThumbCache, getThumbCacheStats, getVideoThumbnail } from './ffmpeg'
+import { clearThumbCache, getThumbCacheStats, getVideoThumbnail, probeVideo } from './ffmpeg'
 import {
   connectGoogleService,
   disconnectGoogleService,
@@ -32,6 +32,7 @@ import {
   getClientNotes,
   getClientLinks,
   getClientPack,
+  getApprovedPackCount,
   getClientsRoot,
   getGlobalSummary,
   getMotionGraphics,
@@ -41,6 +42,7 @@ import {
   listClients,
   listProjects,
   listProjectVideos,
+  listSourceVideos,
   listReferences,
   renameClient,
   restoreProjectToPending,
@@ -52,6 +54,8 @@ import {
   saveProjectMeta,
   setProjectStatus,
 } from './workspaceFs'
+import { existingChild, getProfile, saveProfile, setProfileAvatar, getProduction, saveProduction, getManual, saveManual, listMotions, createMotion, updateMotion, reserveMotionVersion, attachMotionReferences } from './production'
+import type { ClientProfile, ProductionDetails, MotionRecord, MotionSpec } from './types'
 import type { AppSettings, ClientLinks, ClientSetup, PomodoroStats, ProjectStatus, VideoTaskChange } from './types'
 
 let mainWindow: BrowserWindow | null = null
@@ -245,6 +249,53 @@ function registerIpcHandlers(): void {
   ipcMain.handle('notes:save', (_e, clientFolder: string, content: string) =>
     saveClientNotes(clientFolder, content)
   )
+
+  // Local production data. Resolve paths from known workspace folder names.
+  const clientDir = (folder: string) => existingChild(getClientsRoot(), folder)
+  const projectDir = (folder: string, project: string) => existingChild(existingChild(clientDir(folder), 'Videos'), project)
+  ipcMain.handle('production:profile', (_e, folder: string) => getProfile(clientDir(folder)))
+  ipcMain.handle('production:saveProfile', (_e, folder: string, data: ClientProfile) => saveProfile(clientDir(folder), data))
+  ipcMain.handle('production:avatar', async (_e, folder: string, remove: boolean) => {
+    if (remove) return setProfileAvatar(clientDir(folder), null)
+    if (!mainWindow) return null
+    const result = await dialog.showOpenDialog(mainWindow, { properties: ['openFile'], filters: [{ name: 'Imagen', extensions: ['png','jpg','jpeg','webp'] }] })
+    return result.canceled ? null : setProfileAvatar(clientDir(folder), result.filePaths[0])
+  })
+  ipcMain.handle('production:sources', (_e, folder: string, project: string) => listSourceVideos(projectDir(folder, project)))
+  ipcMain.handle('production:get', (_e, folder: string, project: string, status: ProjectStatus) => {
+    const dir = projectDir(folder, project)
+    return getProduction(dir, status, Boolean(getProjectMeta(dir).paid))
+  })
+  ipcMain.handle('production:save', (_e, folder: string, project: string, data: ProductionDetails) => pauseWatcherWhile(async () => {
+    const dir = projectDir(folder, project)
+    const result = saveProduction(dir, data)
+    saveProjectMeta(dir, { paid: data.payment === 'Pagado' })
+    // Keep the existing status index compatible without moving any project automatically.
+    await setProjectStatus(folder, project, data.production === 'En revisión' ? 'Revisión' : 'Pendiente')
+    mainWindow?.webContents.send('workspace:changed')
+    return result
+  }))
+  ipcMain.handle('production:chooseFolder', async () => {
+    if (!mainWindow) return null
+    const result = await dialog.showOpenDialog(mainWindow, { title: 'Seleccionar carpeta de proyecto de CapCut', properties: ['openDirectory'] })
+    return result.canceled ? null : result.filePaths[0]
+  })
+  ipcMain.handle('motion:manual', (_e, folder: string) => getManual(clientDir(folder)))
+  ipcMain.handle('motion:saveManual', (_e, folder: string, value: string) => saveManual(clientDir(folder), value))
+  ipcMain.handle('motion:list', async (_e, folder: string) => Promise.all(listMotions(clientDir(folder)).map(async motion => ({
+    ...motion, versions: await Promise.all(motion.versions.map(async version => ({
+      ...version, media: Object.fromEntries(await Promise.all(version.files.map(async file => [file, await probeVideo(file)] as const))),
+    }))),
+  }))))
+  ipcMain.handle('motion:attach', async (_e, folder: string) => {
+    if (!mainWindow) return 0
+    const result = await dialog.showOpenDialog(mainWindow, { title: 'Adjuntar referencias o guías de marca', properties: ['openFile','multiSelections'] })
+    return result.canceled ? 0 : attachMotionReferences(clientDir(folder), result.filePaths)
+  })
+  ipcMain.handle('production:packApproved', (_e, folder: string) => getApprovedPackCount(folder))
+  ipcMain.handle('motion:create', (_e, folder: string, name: string, description: string, category: string, spec: MotionSpec) => createMotion(clientDir(folder), name, description, category, spec))
+  ipcMain.handle('motion:update', (_e, folder: string, id: string, update: Partial<MotionRecord>) => updateMotion(clientDir(folder), id, update))
+  ipcMain.handle('motion:reserve', (_e, folder: string, name: string, id: string, notes: string) => reserveMotionVersion(clientDir(folder), name, id, notes))
 
   // Motion Graphics
   ipcMain.handle('mg:get', (_e, clientFolder: string) => getMotionGraphics(clientFolder))

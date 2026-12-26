@@ -13,12 +13,19 @@ const columns = [
   { status: 'done', label: 'Listo', icon: Check, color: 'bg-emerald-400/15 text-emerald-200', surface: 'bg-emerald-400/[0.05]' },
 ] as const
 
+const taskTemplates: Record<string, string[]> = {
+  'Short': ['Revisar material','Seleccionar gancho','Montaje vertical','Subtítulos','Revisar audio y márgenes','Exportar y entregar'],
+  'Vídeo largo': ['Revisar briefing y material','Seleccionar tomas','Montaje','Motion graphics','Mezcla de audio','Revisión y exportación'],
+  'Directo': ['Revisar VOD','Marcar momentos clave','Montar selección','Ajustar audio','Exportar y entregar'],
+  'Prueba gratuita': ['Confirmar alcance de prueba','Revisar referencia','Montar muestra','Exportar y solicitar feedback'],
+}
 interface VideoTaskBoardProps {
   folderName: string
   itemPath: string
 }
 
 export function VideoTaskBoard({ folderName, itemPath }: VideoTaskBoardProps) {
+  const [template,setTemplate] = useState('')
   const [tasks, setTasks] = useState<VideoTask[] | null>(null)
   const [draft, setDraft] = useState<VideoTask | null>(null)
   const [busy, setBusy] = useState(false)
@@ -74,6 +81,7 @@ export function VideoTaskBoard({ folderName, itemPath }: VideoTaskBoardProps) {
         {!!tasks?.length && <span className="text-xs tabular-nums text-soft">{completed} de {tasks.length} listas</span>}
       </header>
 
+      {tasks && <div className="flex flex-wrap gap-2"><select aria-label="Plantilla de tareas" className="rounded-lg border border-input bg-inset px-3 text-xs" value={template} onChange={e => setTemplate(e.target.value)}><option value="">Elegir plantilla</option>{Object.keys(taskTemplates).map(t => <option key={t}>{t}</option>)}</select><Button size="sm" variant="secondary" disabled={!template || busy} onClick={async () => { setBusy(true); try { let current=tasks; for(const title of taskTemplates[template]) { if(!current.some(t => t.title===title)) { current=await window.konoApi.changeVideoTask(folderName,itemPath,{type:'add',title,notes:'',status:'todo'}); setTasks(current) } } toast.success('Plantilla añadida.') } catch(e) { toast.error(e instanceof Error?e.message:'No se pudo añadir la plantilla.') } finally {setBusy(false)} }}>Añadir tareas</Button></div>}
       {tasks ? (
         <div className="grid items-start gap-3 lg:grid-cols-3">
           {columns.map(({ status, label, icon: Icon, color, surface }) => {
