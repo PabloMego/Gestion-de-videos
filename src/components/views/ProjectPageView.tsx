@@ -255,7 +255,7 @@ export function ProjectPageView({
       <div className={tab === "produccion" || tab === "materiales" || tab === "entrega" ? "" : "hidden"}>
         <ProductionPanel key={projectPath} folder={clientFolder} project={projectFolder} status={status} section={tab === "materiales" ? "materiales" : tab === "entrega" ? "entrega" : "produccion"} onArchive={() => onChangeStatus("Terminado")} />
       </div>
-      {motionsVisited && <div className={tab === "motions" ? "" : "hidden"}><MotionWorkspacePanel key={projectPath} folder={clientFolder} name={clientDisplayName} projects={[projectFolder]} projectFilter={projectFolder}/></div>}
+      {motionsVisited && <div className={tab === "motions" ? "" : "hidden"}><MotionWorkspacePanel key={projectPath} folder={clientFolder} name={clientDisplayName} projects={[projectFolder]} projectFilter={projectFolder} projectPath={projectPath} refreshToken={refreshToken}/></div>}
       {/* Título, Miniatura y Preview de YouTube */}
       <section id="video-publicacion" className={tab === "publicacion" ? "workspace-panel grid grid-cols-1 items-start gap-5 p-4 sm:p-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:grid-rows-[auto_1fr]" : "hidden"}>
         <div className="min-w-0 space-y-4 rounded-xl border border-line/[0.07] bg-inset p-4">

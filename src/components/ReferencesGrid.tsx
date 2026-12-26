@@ -8,6 +8,24 @@ import { VideoThumbnail } from '@/components/VideoThumbnail'
 import { formatBytes, mediaUrl } from '@/lib/utils'
 import type { ReferenceFileInfo } from '@/types/workspace'
 import type { ReferenceLinkInfo } from '../../electron/types'
+import { youtubeThumbnailUrl } from '../../electron/youtubeThumbnail'
+
+function ReferenceLinkThumbnail({ url, host, type }: { url: string; host: string; type: string }) {
+  const thumbnail = youtubeThumbnailUrl(url)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => setFailed(false), [thumbnail])
+  return <>
+    {thumbnail && !failed ? <>
+      <img src={thumbnail} alt="Miniatura original de YouTube" referrerPolicy="no-referrer" loading="lazy"
+        className="absolute inset-0 h-full w-full object-cover" onError={() => setFailed(true)} />
+      <span className="absolute bottom-2 right-2 flex items-center gap-1 rounded-full bg-black/75 px-2 py-1 text-[10px] font-semibold text-white"><Play className="h-3 w-3" /> YouTube</span>
+      <span className="absolute inset-0 grid place-items-center bg-black/0 opacity-0 transition-all group-hover:bg-black/25 group-hover:opacity-100"><Play className="h-8 w-8 rounded-full bg-black/70 p-1.5 text-white" /></span>
+    </> : <>
+      <Link2 className="h-8 w-8" strokeWidth={1.5}/><span className="text-sm font-semibold">{type}</span>
+      <span className="max-w-full truncate px-3 text-xs text-soft">{host}</span>
+    </>}
+  </>
+}
 
 function linkPlatform(url: string) {
   const host = new URL(url).hostname.toLowerCase()
@@ -21,12 +39,14 @@ interface ReferencesGridProps {
   targetDir: string
   emptyMessage?: string
   refreshToken?: number
+  compact?: boolean
 }
 
 export function ReferencesGrid({
   targetDir,
   emptyMessage = 'No hay referencias guardadas todavía',
   refreshToken = 0,
+  compact = false,
 }: ReferencesGridProps) {
   const [items, setItems] = useState<ReferenceFileInfo[]>([])
   const [links, setLinks] = useState<ReferenceLinkInfo[]>([])
@@ -182,17 +202,16 @@ export function ReferencesGrid({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className={compact ? "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" : "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"}>
           {links.map(link => {
             const {host, type} = linkPlatform(link.url)
             return <article key={link.id} className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-surface">
-              <button type="button" onClick={() => openLink(link)} aria-label={'Abrir ' + (link.title || host)} className="flex aspect-video w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-brand-blue/35 to-brand-lilac/35 text-primary">
-                <Link2 className="h-8 w-8" strokeWidth={1.5}/><span className="text-sm font-semibold">{type}</span>
-                <span className="max-w-full truncate px-3 text-xs text-soft">{host}</span>
+              <button type="button" onClick={() => openLink(link)} aria-label={'Abrir ' + (link.title || host)} className="group relative flex aspect-video w-full flex-col items-center justify-center gap-2 overflow-hidden bg-gradient-to-br from-brand-blue/35 to-brand-lilac/35 text-primary">
+                <ReferenceLinkThumbnail url={link.url} host={host} type={type} />
               </button>
               <div className="flex flex-1 flex-col gap-2 p-3">
                 <h3 className="break-words text-sm font-semibold">{link.title || host}</h3>
-                <p className="break-all text-xs text-soft" title={link.url}>{link.url}</p>
+                <p className="truncate text-xs text-soft" title={link.url}>{link.url}</p>
                 {link.note && <p className="whitespace-pre-wrap break-words text-xs text-soft">{link.note}</p>}
                 {link.source === 'shortcut' && <p className="text-[11px] text-dim">Acceso directo .url existente (se conserva)</p>}
                 <div className="mt-auto flex flex-wrap gap-1.5 pt-1">

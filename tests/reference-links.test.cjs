@@ -95,3 +95,16 @@ test('no reemplaza metadatos previos ilegibles o de otro formato', t => {
   assert.throws(() => links.addReferenceLink(root,video,{url:'https://example.com'}))
   assert.equal(fs.readFileSync(file,'utf8'), '{"original":true}')
 })
+
+test('motion reference area is isolated per client and retains saved YouTube timestamps', t => {
+  const {root, client, video} = fixture(t)
+  const motion=path.join(client,'Motion Graphics')
+  fs.mkdirSync(motion)
+  const url='https://youtu.be/9Qi8gtKJS2c?t=120'
+  const saved=links.addReferenceLink(root,motion,{url,title:'Motion QA'})
+  assert.deepEqual(links.listReferenceLinks(root,motion),[saved])
+  assert.deepEqual(links.listReferenceLinks(root,video),[])
+  assert.deepEqual(links.listReferenceLinks(root,client),[])
+  links.removeReferenceLink(root,motion,saved.id)
+  assert.deepEqual(links.listReferenceLinks(root,motion),[])
+})

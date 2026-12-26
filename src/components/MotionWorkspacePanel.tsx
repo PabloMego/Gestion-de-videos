@@ -4,16 +4,18 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { VideoThumbnail } from '@/components/VideoThumbnail'
+import { ReferencesGrid } from '@/components/ReferencesGrid'
 import { mediaUrl, projectDisplayName } from '@/lib/utils'
 import type { MotionRecord, MotionSpec } from '../../electron/types'
 
 const field = 'w-full rounded-lg border border-input bg-inset px-3 py-2 text-sm text-foreground'
 function fail(e: unknown) { toast.error(e instanceof Error ? e.message : 'No se pudo completar la operación.') }
 
-export function MotionWorkspacePanel({ folder, name, projects, projectFilter }: { folder: string; name: string; projects: string[]; projectFilter?: string }) {
+export function MotionWorkspacePanel({ folder, name, projects, projectFilter, projectPath, clientPath, projectPaths, refreshToken = 0 }: { folder: string; name: string; projects: string[]; projectFilter?: string; projectPath?: string; clientPath?: string; projectPaths?: Record<string, string>; refreshToken?: number }) {
   const [manual,setManual] = useState<Awaited<ReturnType<typeof window.konoApi.getStyleManual>> | null>(null)
   const [draft,setDraft] = useState('')
   const [manualOpen,setManualOpen] = useState(false)
+  const [referenceScope,setReferenceScope] = useState<'project'|'client'|'motion'>(projectPath ? 'project' : 'motion')
   const [motions,setMotions] = useState<MotionRecord[]>([])
   const [selected,setSelected] = useState('')
   const [newName,setNewName] = useState('')
@@ -36,11 +38,26 @@ export function MotionWorkspacePanel({ folder, name, projects, projectFilter }: 
   const setSpec = <K extends keyof MotionSpec,>(key: K,value: MotionSpec[K]) => setActive(m => m && ({ ...m,spec:{ ...m.spec,[key]:value }}))
   const save = async () => { if (!active) return; await window.konoApi.updateMotion(folder,active.id,{ name:active.name, description:active.description, category:active.category,spec:active.spec,state:active.state,archived:active.archived,finalVersion:active.finalVersion,projectLink:active.projectLink }); await reload() }
   if (!manual) return <p className="text-sm text-soft">Cargando manual de estilo…</p>
+  const scopedProject = projectPath || (active?.projectLink ? projectPaths?.[active.projectLink] : undefined)
+  const scopedClient = clientPath || manual.root.replace(/[\\/]Motion Graphics$/i, '')
+  const chosenScope = referenceScope === 'project' && !scopedProject ? 'motion' : referenceScope
+  const referenceTarget = chosenScope === 'project' ? scopedProject! : chosenScope === 'client' ? scopedClient : manual.root
   return <div className="space-y-4">
     <section className="workspace-panel space-y-3 p-4">
       <div className="flex flex-wrap justify-between gap-2"><div><h2 className="font-display text-xl font-semibold flex items-center gap-2"><FileText className="h-5 w-5 text-primary"/> Estilo del cliente</h2><p className="text-xs text-soft" title={manual.manual}>Manual de estilo.md · {draft !== manual.content ? "Cambios sin guardar" : "Guardado"}</p></div><div className="flex flex-wrap gap-2"><Button size="sm" variant="ghost" onClick={() => window.konoApi.openFile(manual.manual).catch(fail)}>Abrir archivo</Button><Button size="sm" variant="secondary" onClick={()=>setManualOpen(v=>!v)}>{manualOpen?"Ocultar":"Editar manual"}</Button><Button size="sm" disabled={busy || draft === manual.content} onClick={() => run(async () => { await window.konoApi.saveStyleManual(folder,draft); setManual({...manual,content:draft}); toast.success('Manual guardado.') })}>Guardar manual</Button></div></div>
       {manualOpen && <textarea className={field + ' font-mono'} aria-label="Manual de estilo" rows={12} value={draft} onChange={e => setDraft(e.target.value)}/>}
       <details className="rounded-xl border border-border p-3"><summary className="cursor-pointer text-sm font-medium">Carpetas y archivos</summary><div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{([['Assets',manual.assets],['Referencias',manual.references],['Proyectos',manual.projects],['Exports',manual.exports]] as const).map(([label,dir]) => <Button key={label} className="min-h-12" variant="secondary" onClick={() => window.konoApi.openInExplorer(dir).catch(fail)}>{label}</Button>)}<Button size="sm" variant="secondary" disabled={busy} onClick={() => run(async () => { const count=await window.konoApi.attachMotionReferences(folder); if(count) toast.success(count+" archivos añadidos.") })}>Adjuntar guías y referencias</Button></div></details>
+    </section>
+    <section className="workspace-panel space-y-3 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div><h2 className="font-display text-xl font-semibold">Referencias visuales</h2><p className="text-xs text-soft">Consulta las referencias sin salir de Motions.</p></div>
+        <div className="flex flex-wrap gap-1" role="group" aria-label="Tipo de referencias">
+          {scopedProject && <Button size="sm" variant={chosenScope==='project'?'default':'secondary'} aria-pressed={chosenScope==='project'} onClick={()=>setReferenceScope('project')}>Del vídeo</Button>}
+          <Button size="sm" variant={chosenScope==='client'?'default':'secondary'} aria-pressed={chosenScope==='client'} onClick={()=>setReferenceScope('client')}>Del cliente</Button>
+          <Button size="sm" variant={chosenScope==='motion'?'default':'secondary'} aria-pressed={chosenScope==='motion'} onClick={()=>setReferenceScope('motion')}>De motions</Button>
+        </div>
+      </div>
+      <ReferencesGrid targetDir={referenceTarget} refreshToken={refreshToken} compact emptyMessage="No hay referencias en esta carpeta"/>
     </section>
     <section className="workspace-panel space-y-4 p-4">
       <div className="flex flex-wrap justify-between gap-2"><h2 className="font-display text-xl font-semibold">{projectFilter ? 'Motions del proyecto' : 'Motions del cliente'}</h2><Button size="sm" variant="secondary" disabled={busy} onClick={() => run(reload)}>Actualizar versiones</Button></div>
