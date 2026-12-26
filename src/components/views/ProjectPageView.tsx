@@ -28,7 +28,7 @@ import { VideoTaskBoard } from '@/components/VideoTaskBoard'
 import { ClientAvatar } from '@/components/ClientAvatar'
 import { UploadDriveDialog } from '@/components/modals/UploadDriveDialog'
 import { UploadYouTubeDialog } from '@/components/modals/UploadYouTubeDialog'
-import { formatBytes, formatDuration, mediaUrl } from '@/lib/utils'
+import { formatBytes, formatDuration, mediaUrl, projectDisplayName } from '@/lib/utils'
 import type { ProjectStatus, VideoFileInfo } from '@/types/workspace'
 
 interface ProjectPageViewProps {
@@ -212,7 +212,7 @@ export function ProjectPageView({
           <span>Proyecto de vídeo</span>
         </div>
 
-        <h1 className="workspace-heading break-words" title={projectPath}>{savedTitle !== projectFolder ? savedTitle : projectFolder.replace(/^\d+[. _-]+/, "")}</h1>
+        <h1 className="workspace-heading break-words" title={projectPath}>{savedTitle !== projectFolder ? savedTitle : projectDisplayName(projectFolder,clientDisplayName)}</h1>
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" variant="secondary" onClick={() => window.konoApi.openInExplorer(projectPath)}>
             <FolderOpen className="h-3.5 w-3.5" />

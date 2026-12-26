@@ -14,13 +14,15 @@ import type {
   ProjectInfo,
   ProjectStatus,
   ReferenceFileInfo,
+  ReferenceLinkInfo,
+  ReferenceLinkInput,
   UploadProgressEvent,
   UploadResult,
   VideoFileInfo,
 } from './types'
 
 import type { ClientProfile, ProductionDetails, MotionRecord, MotionSpec } from './types'
-import type { getManual, reserveMotionVersion } from './production'
+import type { getManual, reserveMotionVersion, previewMotionVersion } from './production'
 
 export interface KonoApi {
   listSourceVideos: (folder: string, project: string) => Promise<VideoFileInfo[]>
@@ -37,7 +39,9 @@ export interface KonoApi {
   listMotions: (folder: string) => Promise<MotionRecord[]>
   createMotion: (folder: string, name: string, description: string, category: string, spec: MotionSpec) => Promise<MotionRecord>
   updateMotion: (folder: string, id: string, update: Partial<MotionRecord>) => Promise<void>
-  reserveMotionVersion: (folder: string, name: string, id: string, notes: string) => Promise<ReturnType<typeof reserveMotionVersion>>
+  previewMotionVersion: (folder: string, name: string, id: string, notes: string) => Promise<ReturnType<typeof previewMotionVersion>>
+  readMotionVersionPrompt: (folder: string, id: string, version: string) => Promise<string>
+  reserveMotionVersion: (folder: string, name: string, id: string, notes: string, expected?: { version: string; prompt: string }) => Promise<ReturnType<typeof reserveMotionVersion>>
 
   // Clients
   listClients: () => Promise<ClientInfo[]>
@@ -67,6 +71,9 @@ export interface KonoApi {
 
   // References
   listReferences: (targetDir: string) => Promise<ReferenceFileInfo[]>
+  listReferenceLinks: (targetDir: string) => Promise<ReferenceLinkInfo[]>
+  addReferenceLink: (targetDir: string, input: ReferenceLinkInput) => Promise<ReferenceLinkInfo>
+  removeReferenceLink: (targetDir: string, id: string) => Promise<void>
   addReferences: (targetDir: string) => Promise<number>
   deleteReference: (filePath: string) => Promise<void>
 
@@ -161,7 +168,9 @@ const api: KonoApi = {
   listMotions: (folder) => ipcRenderer.invoke('motion:list', folder),
   createMotion: (folder, name, description, category, spec) => ipcRenderer.invoke('motion:create', folder, name, description, category, spec),
   updateMotion: (folder, id, update) => ipcRenderer.invoke('motion:update', folder, id, update),
-  reserveMotionVersion: (folder, name, id, notes) => ipcRenderer.invoke('motion:reserve', folder, name, id, notes),
+  previewMotionVersion: (folder, name, id, notes) => ipcRenderer.invoke('motion:preview', folder, name, id, notes),
+  readMotionVersionPrompt: (folder, id, version) => ipcRenderer.invoke('motion:readPrompt', folder, id, version),
+  reserveMotionVersion: (folder, name, id, notes, expected) => ipcRenderer.invoke('motion:reserve', folder, name, id, notes, expected),
   listClients: () => ipcRenderer.invoke('clients:list'),
   createClient: (name, setup) => ipcRenderer.invoke('clients:create', name, setup),
   renameClient: (oldFolderName, newName) => ipcRenderer.invoke('clients:rename', oldFolderName, newName),
@@ -183,6 +192,9 @@ const api: KonoApi = {
   getGlobalSummary: () => ipcRenderer.invoke('summary:global'),
 
   listReferences: (targetDir) => ipcRenderer.invoke('references:list', targetDir),
+  listReferenceLinks: (targetDir) => ipcRenderer.invoke('references:links:list', targetDir),
+  addReferenceLink: (targetDir, input) => ipcRenderer.invoke('references:links:add', targetDir, input),
+  removeReferenceLink: (targetDir, id) => ipcRenderer.invoke('references:links:remove', targetDir, id),
   addReferences: (targetDir) => ipcRenderer.invoke('references:add', targetDir),
   deleteReference: (filePath) => ipcRenderer.invoke('references:delete', filePath),
 

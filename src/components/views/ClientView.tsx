@@ -56,7 +56,7 @@ import { ReferencesDialog } from '@/components/modals/ReferencesDialog'
 import { UploadDriveDialog } from '@/components/modals/UploadDriveDialog'
 import { UploadYouTubeDialog } from '@/components/modals/UploadYouTubeDialog'
 import { CompletedPublicationDialog } from '@/components/modals/CompletedPublicationDialog'
-import { formatBytes, mediaUrl, statusLabel } from '@/lib/utils'
+import { formatBytes, mediaUrl, statusLabel, projectDisplayName } from '@/lib/utils'
 import type {
   ClientInfo,
   CompletedVideoInfo,
@@ -538,7 +538,7 @@ export function ClientView({
                           {proj.customThumbnailPath ? (
                             <img
                               src={mediaUrl(proj.customThumbnailPath)}
-                              alt={proj.folderName}
+                              alt={projectDisplayName(proj.folderName,client.displayName)}
                               className="h-full w-full object-cover"
                             />
                           ) : (
@@ -552,16 +552,16 @@ export function ClientView({
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="truncate text-sm font-medium text-foreground">
-                              {proj.folderName}
+                              {projectDisplayName(proj.folderName,client.displayName)}
                             </span>
                             <Badge variant={getStatusBadgeVariant(proj.status)}>
-                              {proj.details?.production || statusLabel(proj.status)}
+                              Producción: {proj.details?.production || statusLabel(proj.status)}
                             </Badge>
-                            <span className="rounded-full bg-line/5 px-2 py-1 text-[10px] text-soft">{proj.details?.payment || (proj.paid ? 'Pagado' : 'Pendiente')}</span>
+                            <span className="rounded-full bg-line/5 px-2 py-1 text-[10px] text-soft">Pago: {proj.details?.payment || (proj.paid ? 'Pagado' : 'Pendiente')}</span>
                           </div>
                           <p className="mt-1 text-xs text-dim">
                             {proj.videoCount}{' '}
-                            {proj.videoCount === 1 ? 'vídeo detectado' : 'vídeos detectados'}
+                            {proj.videoCount === 1 ? 'render' : 'renders'}
                             {proj.hasWatermarkVideo ? ' · Incluye versión MA' : ''}
                           </p>
                         </div>
@@ -590,7 +590,7 @@ export function ClientView({
                           size="sm"
                           variant="secondary"
                           onClick={() =>
-                            setRefsModal({ path: proj.path, name: proj.folderName })
+                            setRefsModal({ path: proj.path, name: projectDisplayName(proj.folderName,client.displayName) })
                           }
                         >
                           <ImageIcon className="h-3.5 w-3.5" />
@@ -612,13 +612,13 @@ export function ClientView({
 
                   <ContextMenuContent>
                     <ContextMenuItem
-                      onClick={() => setContentModal({ path: proj.path, name: proj.folderName })}
+                      onClick={() => setContentModal({ path: proj.path, name: projectDisplayName(proj.folderName,client.displayName) })}
                     >
                       <Eye className="h-3.5 w-3.5 text-soft" />
                       Ver contenido
                     </ContextMenuItem>
                     <ContextMenuItem
-                      onClick={() => setRefsModal({ path: proj.path, name: proj.folderName })}
+                      onClick={() => setRefsModal({ path: proj.path, name: projectDisplayName(proj.folderName,client.displayName) })}
                     >
                       <ImageIcon className="h-3.5 w-3.5 text-soft" />
                       Referencias del proyecto

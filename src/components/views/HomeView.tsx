@@ -4,7 +4,7 @@ import { ArrowRight, CheckCircle2, Clapperboard, Clock, FolderOpen, Layers, Plus
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { VideoThumbnail } from '@/components/VideoThumbnail'
-import { cn, mediaUrl } from '@/lib/utils'
+import { cn, mediaUrl, projectDisplayName } from '@/lib/utils'
 import type { ClientInfo, GlobalSummaryItem } from '@/types/workspace'
 
 interface HomeViewProps {
@@ -35,7 +35,7 @@ export function HomeView({ clients, summaryItems, loading, onCreateClient, onOpe
   ).slice(0,3)
   const visible = summaryItems.filter((item) =>
     (filter === 'all' || production(item) === filter || (filter === 'due' && upcoming(item)) || (filter === 'payment' && ['Pendiente','Parcial'].includes(payment(item)))) &&
-    normalize(`${item.projectFolder} ${item.clientDisplayName}`).includes(normalize(query.trim())),
+    normalize(`${projectDisplayName(item.projectFolder,item.clientDisplayName)} ${item.clientDisplayName}`).includes(normalize(query.trim())),
   ).sort((a,b) => sort === 'recent' ? b.updatedAt-a.updatedAt : sort === 'client' ? a.clientDisplayName.localeCompare(b.clientDisplayName,'es') : (a.details?.dueDate || '9999').localeCompare(b.details?.dueDate || '9999'))
 
   const stats = [
@@ -80,7 +80,7 @@ export function HomeView({ clients, summaryItems, loading, onCreateClient, onOpe
               <li key={item.projectPath} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
                 <button type="button" className="flex min-w-[160px] flex-1 items-center gap-3 rounded-lg text-left" onClick={() => onOpenProject(item)}>
                   <span className="h-10 w-16 shrink-0 overflow-hidden rounded-md"><ProjectThumbnail item={item}/></span>
-                  <span className="min-w-0"><span className="block truncate text-sm font-semibold">{item.projectFolder}</span><span className="block text-xs text-soft">{item.clientDisplayName} · {production(item)}</span></span>
+                  <span className="min-w-0"><span className="block truncate text-sm font-semibold">{projectDisplayName(item.projectFolder,item.clientDisplayName)}</span><span className="block text-xs text-soft">{item.clientDisplayName} · {production(item)}</span></span>
                 </button>
                 {item.details?.dueDate && <span className={cn("text-xs font-medium",item.details.dueDate <= day ? "text-status-danger" : "text-soft")}>{item.details.dueDate < day ? "Vencido: " : item.details.dueDate === day ? "Hoy: " : "Entrega: "}{item.details.dueDate}</span>}
                 {item.details?.capcutFolder && <Button size="sm" variant="secondary" onClick={() => window.konoApi.openInExplorer(item.details!.capcutFolder).catch(() => toast.error('No se pudo abrir la carpeta de CapCut.'))}>Carpeta CapCut</Button>}
@@ -140,12 +140,12 @@ export function HomeView({ clients, summaryItems, loading, onCreateClient, onOpe
                 <button type="button" onClick={() => onOpenProject(item)} className={cn("flex min-w-0 flex-1 gap-3 rounded-lg text-left focus-visible:outline focus-visible:outline-ring",view==="list"?"items-center":"w-full flex-col")}>
                   <span className={cn("shrink-0 overflow-hidden rounded-lg bg-inset",view==="list"?"h-12 w-[86px]":"aspect-video w-full")}><ProjectThumbnail item={item} /></span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-foreground">{item.projectFolder}</span>
+                    <span className="block truncate text-sm font-semibold text-foreground">{projectDisplayName(item.projectFolder,item.clientDisplayName)}</span>
                     <span className="mt-1 block truncate text-xs text-soft">{item.clientDisplayName} · {item.videoCount} {item.videoCount === 1 ? 'render' : 'renders'}</span>
                   </span>
                 </button>
-                <div className="flex flex-wrap items-center gap-1 text-xs"><span className="rounded bg-primary/10 px-2 py-1 text-primary">{production(item)}</span><span className="rounded bg-line/5 px-2 py-1 text-soft">{payment(item)}</span>{item.details?.dueDate && <span className={item.details.dueDate<day?"text-status-danger":"text-soft"}>{item.details.dueDate}</span>}</div>
-                <Button size="icon" variant="ghost" title="Ver archivos" aria-label={`Ver archivos de ${item.projectFolder}`} onClick={() => onOpenProjectContent(item)}><FolderOpen className="h-4 w-4" /></Button>
+                <div className="flex flex-wrap items-center gap-1 text-xs"><span className="rounded bg-primary/10 px-2 py-1 text-primary">Producción: {production(item)}</span><span className="rounded bg-line/5 px-2 py-1 text-soft">Pago: {payment(item)}</span>{item.details?.dueDate && <span className={item.details.dueDate<day?"text-status-danger":"text-soft"}>{item.details.dueDate}</span>}</div>
+                <Button size="icon" variant="ghost" title="Ver archivos" aria-label={`Ver archivos de ${projectDisplayName(item.projectFolder,item.clientDisplayName)}`} onClick={() => onOpenProjectContent(item)}><FolderOpen className="h-4 w-4" /></Button>
               </li>
             ))}
           </ul>

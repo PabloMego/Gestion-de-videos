@@ -29,3 +29,13 @@ export function statusLabel(status: string): string {
   if (status === 'Revisión') return 'En revisión'
   return status
 }
+
+/** Human-readable display only; never use this to look up or rename a folder. */
+export function projectDisplayName(folder: string, clientName?: string): string {
+  const clean = folder.replace(/^\d+[. _-]+/, '').trim() || folder
+  if (clientName) {
+    const prefix = clientName.trim() + '-'
+    if (clean.toLowerCase().startsWith(prefix.toLowerCase())) return clean.slice(prefix.length).trim() || clean
+  }
+  return clean
+}

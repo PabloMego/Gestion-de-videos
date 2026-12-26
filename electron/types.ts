@@ -71,6 +71,21 @@ export type VideoTaskChange =
   | { type: 'move'; id: string; status: VideoTaskStatus }
   | { type: 'remove'; id: string }
 
+export interface ReferenceLinkInput {
+  url: string
+  title?: string
+  note?: string
+}
+
+export interface ReferenceLinkInfo {
+  id: string
+  url: string
+  title: string
+  note: string
+  createdAt: number
+  source: 'metadata' | 'shortcut'
+}
+
 export interface ReferenceFileInfo {
   fileName: string
   filePath: string
@@ -140,7 +155,7 @@ export interface ClientSetup {
 
 export interface ClientProfile {
   email: string; whatsapp: string; paymentTerms: string; preferences: string
-  x: string; kick: string; facebook: string; discord: string; customLinks: string; avatarFile: string
+  x: string; kick: string; facebook: string; discord: string; customLinks: string; avatarFile: string; codexUrl: string
 }
 export interface ProductionDetails {
   production: 'Esperando material' | 'Pendiente' | 'En edición' | 'En revisión' | 'Entregado' | 'Archivado'
@@ -148,7 +163,7 @@ export interface ProductionDetails {
   dueDate: string; briefing: string; capcutFolder: string; notes: string; deliveryUrl: string; approved: boolean; timestamps: string; packIncluded: boolean
 }
 export interface MotionSpec { resolution: string; fps: number; format: 'MP4' | 'MOV' | 'WebM'; alpha: boolean }
-export interface MotionVersion { id: string; folder: string; notes: string; createdAt: number; files: string[]; media?: Record<string, { durationSeconds?: number; resolution?: string; fps?: number }> }
+export interface MotionVersion { hasPrompt?: boolean; id: string; folder: string; notes: string; createdAt: number; files: string[]; media?: Record<string, { durationSeconds?: number; resolution?: string; fps?: number }> }
 export interface MotionRecord {
   id: string; name: string; description: string; category: string; spec: MotionSpec
   state: 'Pendiente' | 'En producción' | 'En revisión' | 'Aprobado'
