@@ -74,6 +74,7 @@ export function setSetting(key: string, value: string): void {
 }
 
 export function getDefaultClientsRoot(): string {
+  if (!app.isPackaged && process.env.KONO_WORKSPACE_PREVIEW === '1') return path.join(app.getPath('userData'), 'Clientes')
   // Default to ./Clientes in the app's working directory or Documents/Clientes
   const localClientes = path.join(process.cwd(), 'Clientes')
   if (fs.existsSync(localClientes)) {

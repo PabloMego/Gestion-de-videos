@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import konoLogo from '@/assets/kono-logo.png'
 import { ArrowDownToLine, Minus, Square, X, Moon, Sun, ExternalLink } from 'lucide-react'
 
 export function TitleBar({ darkMode, onToggleTheme }: { darkMode: boolean; onToggleTheme: () => void }) {
@@ -10,7 +11,7 @@ export function TitleBar({ darkMode, onToggleTheme }: { darkMode: boolean; onTog
     <header className="app-drag flex h-12 shrink-0 items-center justify-between border-b border-line/[0.08] bg-inset px-4">
       <div className="flex items-center gap-2">
         <button type="button" className="app-no-drag flex items-center gap-2 rounded-lg px-1.5 py-1 text-primary hover:bg-line/5" aria-label="Abrir la web de Kono Studio" title="Visitar Kono Studio" onClick={() => window.konoApi.openExternalUrl('https://konostudio.vercel.app/').catch(() => toast.error('No se pudo abrir la web.'))}>
-          <span className="font-display text-lg font-bold tracking-tight">Kono</span>
+          <img src={konoLogo} alt="" className="h-7 w-7 rounded-[7px] object-contain" /><span className="font-display text-lg font-bold tracking-tight">Kono</span>
           <ExternalLink className="h-3 w-3" />
         </button>
         <span className="text-sm font-semibold tracking-tight text-foreground">Workspace</span>

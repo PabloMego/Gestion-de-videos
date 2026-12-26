@@ -150,8 +150,8 @@ function createWindow(): void {
     height: 900,
     minWidth: 1100,
     minHeight: 700,
-    title: 'Kono Workspace',
-    backgroundColor: '#0B0C0E',
+    title: isPreview ? 'Kono Workspace - Preview' : 'Kono Workspace',
+    backgroundColor: '#FFF7EA',
     frame: false,
     titleBarStyle: 'hidden',
     icon: getIconPath(),
@@ -508,7 +508,17 @@ function registerIpcHandlers(): void {
   ipcMain.handle('window:close', () => mainWindow?.close())
 }
 
-const gotSingleInstanceLock = app.requestSingleInstanceLock()
+// A disposable development profile keeps previews away from installed user data.
+const isPreview = !app.isPackaged && process.env.KONO_WORKSPACE_PREVIEW === '1'
+if (isPreview) {
+  app.setName('Kono Workspace Preview')
+  app.setAppUserModelId('com.kono.workspace.preview')
+  const previewDir = path.resolve(process.cwd(), '.kono-preview')
+  fs.mkdirSync(previewDir, { recursive: true })
+  app.setPath('userData', previewDir)
+}
+
+const gotSingleInstanceLock = isPreview || app.requestSingleInstanceLock()
 if (!gotSingleInstanceLock) {
   app.quit()
 } else {
