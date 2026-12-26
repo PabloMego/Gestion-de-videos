@@ -93,7 +93,7 @@ export function UploadYouTubeDialog({
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Video className="h-4 w-4 text-red-500" />
+            <Video className="h-4 w-4 text-status-danger" />
             Subir a YouTube (Oculto)
           </DialogTitle>
           <DialogDescription className="truncate">{videoName}</DialogDescription>
@@ -118,12 +118,12 @@ export function UploadYouTubeDialog({
                 onChange={(e) => setDescription(e.target.value)}
                 disabled={uploading}
                 rows={3}
-                className="w-full rounded-md border border-white/[0.08] bg-inset px-3 py-2 text-xs text-foreground placeholder:text-dim focus:border-blue-500/60 focus:outline-none disabled:opacity-50"
+                className="w-full rounded-md border border-line/[0.08] bg-inset px-3 py-2 text-xs text-foreground placeholder:text-dim focus:border-blue-500/60 focus:outline-none disabled:opacity-50"
               />
             </div>
 
             {uploading && (
-              <div className="space-y-1.5 rounded-lg border border-white/[0.06] bg-inset p-3">
+              <div className="space-y-1.5 rounded-lg border border-line/[0.06] bg-inset p-3">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-soft">{statusText}</span>
                   <span className="font-mono text-foreground">{progress}%</span>
@@ -133,14 +133,14 @@ export function UploadYouTubeDialog({
             )}
 
             {errorMsg && (
-              <div className="rounded-lg border border-red-500/25 bg-red-500/10 p-3 text-xs text-red-300">
+              <div className="rounded-lg border border-red-500/25 bg-red-500/10 p-3 text-xs text-status-danger">
                 {errorMsg}
               </div>
             )}
           </div>
         ) : (
           <div className="space-y-3 rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3.5">
-            <div className="flex items-center gap-2 text-xs font-medium text-emerald-400">
+            <div className="flex items-center gap-2 text-xs font-medium text-status-success">
               <Check className="h-4 w-4" />
               Vídeo subido como oculto y enlace copiado
             </div>

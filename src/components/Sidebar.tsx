@@ -78,8 +78,8 @@ export function Sidebar({
   }, [clients, search])
 
   return (
-    <aside aria-label="Navegación de Kono Workspace" className={cn("flex h-full shrink-0 flex-col border-r border-white/[0.08] bg-inset",collapsed?"w-[60px]":"w-[232px] xl:w-[248px]")}>
-      <button type="button" className="mx-3 mt-2 flex h-8 items-center justify-center gap-2 rounded-lg text-xs text-soft hover:bg-white/5" onClick={() => { setCollapsed(!collapsed); setSearch("") }} aria-label={collapsed?"Expandir navegación":"Plegar navegación"} title={collapsed?"Expandir navegación":"Plegar navegación"}>{collapsed?<PanelLeftOpen className="h-4 w-4"/>:<><PanelLeftClose className="h-4 w-4"/> Plegar</>}</button>
+    <aside aria-label="Navegación de Kono Workspace" className={cn("flex h-full shrink-0 flex-col border-r border-line/[0.08] bg-inset",collapsed?"w-[60px]":"w-[232px] xl:w-[248px]")}>
+      <button type="button" className="mx-3 mt-2 flex h-8 items-center justify-center gap-2 rounded-lg text-xs text-soft hover:bg-line/5" onClick={() => { setCollapsed(!collapsed); setSearch("") }} aria-label={collapsed?"Expandir navegación":"Plegar navegación"} title={collapsed?"Expandir navegación":"Plegar navegación"}>{collapsed?<PanelLeftOpen className="h-4 w-4"/>:<><PanelLeftClose className="h-4 w-4"/> Plegar</>}</button>
       {/* Primary Navigation */}
       <nav aria-label="Principal" className="space-y-1 px-3 py-4">
         <button
@@ -89,7 +89,7 @@ export function Sidebar({
             'flex h-10 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-ring',
             activeSection === 'home'
               ? 'bg-primary/10 text-primary'
-              : 'text-soft hover:bg-white/[0.04] hover:text-foreground'
+              : 'text-soft hover:bg-line/[0.04] hover:text-foreground'
           )}
         >
           <LayoutDashboard className="h-4 w-4" />
@@ -103,7 +103,7 @@ export function Sidebar({
             'flex h-10 w-full items-center justify-between rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-ring',
             activeSection === 'pomodoro'
               ? 'bg-primary/10 text-primary'
-              : 'text-soft hover:bg-white/[0.04] hover:text-foreground'
+              : 'text-soft hover:bg-line/[0.04] hover:text-foreground'
           )}
         >
           <span className="flex items-center gap-2.5">
@@ -111,7 +111,7 @@ export function Sidebar({
             {!collapsed && <span>Pomodoro</span>}
           </span>
           {pomodoroRunning && !collapsed && (
-            <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-400">
+            <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-status-success">
               {pomodoroTimeText}
             </span>
           )}
@@ -124,7 +124,7 @@ export function Sidebar({
             'flex h-10 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-ring',
             activeSection === 'settings'
               ? 'bg-primary/10 text-primary'
-              : 'text-soft hover:bg-white/[0.04] hover:text-foreground'
+              : 'text-soft hover:bg-line/[0.04] hover:text-foreground'
           )}
         >
           <Settings className="h-4 w-4" />
@@ -132,7 +132,7 @@ export function Sidebar({
         </button>
       </nav>
 
-      <div className="mx-2.5 h-px bg-white/[0.06]" />
+      <div className="mx-2.5 h-px bg-line/[0.06]" />
 
       {/* Clients Header + Search + Create */}
       {collapsed ? <Button title="Nuevo cliente" aria-label="Nuevo cliente" variant="ghost" size="icon" className="mx-auto my-2" onClick={onCreateClientClick}><Plus className="h-4 w-4"/></Button> : <div className="space-y-2.5 px-3 pb-3 pt-4">
@@ -162,7 +162,7 @@ export function Sidebar({
             placeholder="Buscar cliente..."
             className="h-9 bg-canvas pl-8 pr-12 text-xs"
           />
-          <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded border border-white/10 px-1 text-[9px] text-dim">Ctrl K</kbd>
+          <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded border border-line/10 px-1 text-[9px] text-dim">Ctrl K</kbd>
         </div>
       </div>
 
@@ -187,7 +187,7 @@ export function Sidebar({
                         'group flex w-full items-center justify-between rounded-lg py-2 text-left text-sm transition-colors focus-visible:outline focus-visible:outline-ring', collapsed ? 'justify-center px-0' : 'px-2.5',
                         isSelected
                           ? 'bg-primary/10 text-foreground ring-1 ring-inset ring-primary/20'
-                          : 'text-soft hover:bg-white/[0.04] hover:text-foreground'
+                          : 'text-soft hover:bg-line/[0.04] hover:text-foreground'
                       )}
                     >
                       <span className="flex min-w-0 items-center gap-2">
@@ -200,7 +200,7 @@ export function Sidebar({
                             'ml-2 shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium',
                             isSelected
                               ? 'bg-primary/15 text-primary'
-                              : 'bg-white/[0.06] text-soft'
+                              : 'bg-line/[0.06] text-soft'
                           )}
                         >
                           {client.pendingCount}

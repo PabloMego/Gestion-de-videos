@@ -13,7 +13,7 @@ const ContextMenuContent = React.forwardRef<
     <ContextMenuPrimitive.Content
       ref={ref}
       className={cn(
-        'z-50 min-w-[11rem] overflow-hidden rounded-xl border border-white/[0.1] bg-popover p-1.5 text-foreground shadow-xl animate-in fade-in-80',
+        'z-50 min-w-[11rem] overflow-hidden rounded-xl border border-line/[0.1] bg-popover p-1.5 text-foreground shadow-xl animate-in fade-in-80',
         className
       )}
       {...props}
@@ -29,8 +29,8 @@ const ContextMenuItem = React.forwardRef<
   <ContextMenuPrimitive.Item
     ref={ref}
     className={cn(
-      'relative flex cursor-pointer select-none items-center gap-2 rounded-md px-2.5 py-1.5 text-xs outline-none transition-colors focus:bg-white/[0.08] data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
-      destructive && 'text-red-400 focus:bg-red-500/15 focus:text-red-300',
+      'relative flex cursor-pointer select-none items-center gap-2 rounded-md px-2.5 py-1.5 text-xs outline-none transition-colors focus:bg-line/[0.08] data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+      destructive && 'text-status-danger focus:bg-red-500/15 focus:text-status-danger',
       className
     )}
     {...props}
@@ -44,7 +44,7 @@ const ContextMenuSeparator = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <ContextMenuPrimitive.Separator
     ref={ref}
-    className={cn('-mx-1 my-1 h-px bg-white/[0.08]', className)}
+    className={cn('-mx-1 my-1 h-px bg-line/[0.08]', className)}
     {...props}
   />
 ))

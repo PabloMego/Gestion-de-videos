@@ -3,8 +3,8 @@ import type { ClientAvatarSource, ClientLinks } from '../../electron/types'
 import { Input } from '@/components/ui/input'
 
 export const clientPlatforms = [
-  { key: 'youtube', label: 'YouTube', icon: Play, color: 'bg-red-500/10 text-red-300', placeholder: 'youtube.com/@canal' },
-  { key: 'twitch', label: 'Twitch', icon: Radio, color: 'bg-violet-500/10 text-violet-300', placeholder: 'twitch.tv/canal' },
+  { key: 'youtube', label: 'YouTube', icon: Play, color: 'bg-red-500/10 text-status-danger', placeholder: 'youtube.com/@canal' },
+  { key: 'twitch', label: 'Twitch', icon: Radio, color: 'bg-violet-500/10 text-status-violet', placeholder: 'twitch.tv/canal' },
   { key: 'tiktok', label: 'TikTok', icon: Music2, color: 'bg-cyan-500/10 text-cyan-300', placeholder: 'tiktok.com/@perfil' },
   { key: 'instagram', label: 'Instagram', icon: Camera, color: 'bg-pink-500/10 text-pink-300', placeholder: 'instagram.com/perfil' },
 ] as const
@@ -30,7 +30,7 @@ export function ClientSocialFields({ links, onChange, disabled }: ClientSocialFi
       <legend className="mb-2 text-sm font-semibold">Redes sociales <span className="text-xs font-normal text-soft">· opcionales</span></legend>
       <div className="grid gap-3 sm:grid-cols-2">
         {clientPlatforms.map(({ key, label, placeholder }) => (
-          <label key={key} className="space-y-1.5 text-xs text-[#C7CAD0]">
+          <label key={key} className="space-y-1.5 text-xs text-soft">
             {label}
             <Input
               inputMode="url"
@@ -48,7 +48,7 @@ export function ClientSocialFields({ links, onChange, disabled }: ClientSocialFi
       <label className="block space-y-1.5 text-xs font-medium text-foreground">
         Foto de perfil
         <select
-          className="block h-9 w-full rounded-md border border-white/10 bg-surface px-3 text-sm text-foreground"
+          className="block h-9 w-full rounded-md border border-line/10 bg-surface px-3 text-sm text-foreground"
           value={links.avatarSource}
           onChange={(event) => onChange({ ...links, avatarSource: event.target.value as ClientAvatarSource })}
         >

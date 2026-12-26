@@ -56,7 +56,7 @@ import { ReferencesDialog } from '@/components/modals/ReferencesDialog'
 import { UploadDriveDialog } from '@/components/modals/UploadDriveDialog'
 import { UploadYouTubeDialog } from '@/components/modals/UploadYouTubeDialog'
 import { CompletedPublicationDialog } from '@/components/modals/CompletedPublicationDialog'
-import { formatBytes, mediaUrl, statusLabel } from '@/lib/utils'
+import { formatBytes, mediaUrl, statusLabel, projectDisplayName } from '@/lib/utils'
 import type {
   ClientInfo,
   CompletedVideoInfo,
@@ -399,7 +399,7 @@ export function ClientView({
   return (
     <div className="workspace-page space-y-5">
       {/* Client Header */}
-      <header className="workspace-panel flex flex-wrap items-center justify-between gap-4 bg-gradient-to-br from-[#292e20] to-surface p-5 lg:p-6">
+      <header className="workspace-panel flex flex-wrap items-center justify-between gap-4 bg-gradient-to-br from-brand-lilac/30 to-surface p-5 lg:p-6">
         <div className="flex min-w-0 items-center gap-3">
           <ClientAvatar name={client.displayName} url={client.avatarUrl} className="h-14 w-14 rounded-xl text-xl" />
           <div className="min-w-0">
@@ -432,14 +432,17 @@ export function ClientView({
             <FolderOpen className="h-3.5 w-3.5" />
             Abrir carpeta
           </Button>
-          <Button
+          <details className="relative">
+            <summary className="cursor-pointer rounded-lg border border-border px-3 py-2 text-xs font-semibold text-soft">Más opciones</summary>
+            <div className="absolute right-0 z-30 mt-1 rounded-xl border border-border bg-popover p-2 shadow-lg"><Button
             size="sm"
             variant="destructive"
             onClick={() => onRequestDeleteClient(client)}
           >
             <Trash2 className="h-3.5 w-3.5" />
             Eliminar cliente
-          </Button>
+          </Button></div>
+          </details>
         </div>
       </header>
 
@@ -459,7 +462,7 @@ export function ClientView({
           </Button>
         </form>
 
-        <div className="h-5 w-px bg-white/[0.08] hidden sm:block" />
+        <div className="h-5 w-px bg-line/[0.08] hidden sm:block" />
 
         <Button variant="secondary" onClick={handleImportCompleted}>
           <Upload className="h-3.5 w-3.5" />
@@ -493,7 +496,7 @@ export function ClientView({
           </TabsTrigger>
           <TabsTrigger value="motion-graphics">
             <Sparkles className="h-3.5 w-3.5" />
-            Motion Graphics ({mgFiles.length})
+            Motion Graphics
             {mgDescDirty && <span className="ml-1 h-1.5 w-1.5 rounded-full bg-amber-400" />}
           </TabsTrigger>
         </TabsList>
@@ -507,8 +510,8 @@ export function ClientView({
               ))}
             </div>
           ) : pendingProjects.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-white/[0.08] bg-inset py-14 text-center">
-              <Film className="mb-2.5 h-8 w-8 text-[#525866]" />
+            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-line/[0.08] bg-inset py-14 text-center">
+              <Film className="mb-2.5 h-8 w-8 text-dim" />
               <p className="text-xs font-medium text-soft">No hay proyectos pendientes</p>
               <p className="mt-1 text-[11px] text-dim">
                 Escribe un nombre arriba y pulsa "Nuevo proyecto" para generar todas sus carpetas.
@@ -523,19 +526,19 @@ export function ClientView({
                       initial={{ opacity: 0, y: 6 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.15, delay: Math.min(idx * 0.02, 0.2) }}
-                      className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-white/[0.08] bg-surface p-3.5 transition-colors hover:border-white/[0.16]"
+                      className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line/[0.08] bg-surface p-3.5 transition-colors hover:border-line/[0.16]"
                     >
                       <div className="flex min-w-0 flex-1 items-center gap-3.5">
                         <button
                           type="button"
                           onClick={() => setActiveProjectPage(proj)}
-                          className="h-16 w-28 shrink-0 overflow-hidden rounded-lg border border-white/[0.08] bg-canvas"
+                          className="h-16 w-28 shrink-0 overflow-hidden rounded-lg border border-line/[0.08] bg-canvas"
                           title="Abrir página del proyecto"
                         >
                           {proj.customThumbnailPath ? (
                             <img
                               src={mediaUrl(proj.customThumbnailPath)}
-                              alt={proj.folderName}
+                              alt={projectDisplayName(proj.folderName,client.displayName)}
                               className="h-full w-full object-cover"
                             />
                           ) : (
@@ -549,16 +552,16 @@ export function ClientView({
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="truncate text-sm font-medium text-foreground">
-                              {proj.folderName}
+                              {projectDisplayName(proj.folderName,client.displayName)}
                             </span>
                             <Badge variant={getStatusBadgeVariant(proj.status)}>
-                              {proj.details?.production || statusLabel(proj.status)}
+                              Producción: {proj.details?.production || statusLabel(proj.status)}
                             </Badge>
-                            <span className="rounded-full bg-white/5 px-2 py-1 text-[10px] text-soft">{proj.details?.payment || (proj.paid ? 'Pagado' : 'Pendiente')}</span>
+                            <span className="rounded-full bg-line/5 px-2 py-1 text-[10px] text-soft">Pago: {proj.details?.payment || (proj.paid ? 'Pagado' : 'Pendiente')}</span>
                           </div>
                           <p className="mt-1 text-xs text-dim">
                             {proj.videoCount}{' '}
-                            {proj.videoCount === 1 ? 'vídeo detectado' : 'vídeos detectados'}
+                            {proj.videoCount === 1 ? 'render' : 'renders'}
                             {proj.hasWatermarkVideo ? ' · Incluye versión MA' : ''}
                           </p>
                         </div>
@@ -587,7 +590,7 @@ export function ClientView({
                           size="sm"
                           variant="secondary"
                           onClick={() =>
-                            setRefsModal({ path: proj.path, name: proj.folderName })
+                            setRefsModal({ path: proj.path, name: projectDisplayName(proj.folderName,client.displayName) })
                           }
                         >
                           <ImageIcon className="h-3.5 w-3.5" />
@@ -609,13 +612,13 @@ export function ClientView({
 
                   <ContextMenuContent>
                     <ContextMenuItem
-                      onClick={() => setContentModal({ path: proj.path, name: proj.folderName })}
+                      onClick={() => setContentModal({ path: proj.path, name: projectDisplayName(proj.folderName,client.displayName) })}
                     >
                       <Eye className="h-3.5 w-3.5 text-soft" />
                       Ver contenido
                     </ContextMenuItem>
                     <ContextMenuItem
-                      onClick={() => setRefsModal({ path: proj.path, name: proj.folderName })}
+                      onClick={() => setRefsModal({ path: proj.path, name: projectDisplayName(proj.folderName,client.displayName) })}
                     >
                       <ImageIcon className="h-3.5 w-3.5 text-soft" />
                       Referencias del proyecto
@@ -639,8 +642,8 @@ export function ClientView({
         {/* TAB: TERMINADOS */}
         <TabsContent value="terminados">
           {completedItems.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-white/[0.08] bg-inset py-14 text-center">
-              <CheckCircle2 className="mb-2.5 h-8 w-8 text-[#525866]" />
+            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-line/[0.08] bg-inset py-14 text-center">
+              <CheckCircle2 className="mb-2.5 h-8 w-8 text-dim" />
               <p className="text-xs font-medium text-soft">No hay vídeos o proyectos terminados</p>
               <p className="mt-1 text-[11px] text-dim">
                 Cambia un proyecto a "Terminado" o importa un vídeo terminado desde el botón superior.
@@ -652,7 +655,7 @@ export function ClientView({
                 item.type === 'file' ? (
                   <div
                     key={item.path}
-                    className="flex flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-surface transition-colors hover:border-white/[0.16]"
+                    className="flex flex-col overflow-hidden rounded-xl border border-line/[0.08] bg-surface transition-colors hover:border-line/[0.16]"
                   >
                     <button
                       type="button"
@@ -745,7 +748,7 @@ export function ClientView({
                 ) : (
                   <div
                     key={item.path}
-                    className="flex flex-col justify-between gap-3 rounded-xl border border-violet-500/20 bg-[#16151D] p-4"
+                    className="flex flex-col justify-between gap-3 rounded-xl border border-violet-500/20 bg-surface p-4"
                   >
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2">
@@ -753,7 +756,7 @@ export function ClientView({
                         <Button
                           size="sm"
                           variant="ghost"
-                          className={item.paid ? 'text-emerald-300' : 'text-amber-300'}
+                          className={item.paid ? 'text-status-success' : 'text-status-warn'}
                           title={item.paid ? 'Marcar como sin pagar' : 'Marcar como pagado'}
                           onClick={async () => {
                             try {
@@ -842,7 +845,7 @@ export function ClientView({
             <ClientChannels key={client.folderName} folderName={client.folderName} />
 
             {/* Client Pack Tracker */}
-            <section className="space-y-3 rounded-xl border border-white/[0.08] bg-surface p-4">
+            <section className="space-y-3 rounded-xl border border-line/[0.08] bg-surface p-4">
               <h2 className="text-sm font-semibold text-foreground">Pack de vídeos</h2>
               {pack.total === 0 ? (
                 <div className="flex w-full flex-wrap items-center justify-between gap-2">
@@ -869,7 +872,7 @@ export function ClientView({
                     <div className="flex flex-wrap items-center gap-1.5">
                       {Array.from({ length: pack.total }, (_, i) => i + 1).map((num) => {
                         const done = num <= approvedPack
-                        return <span key={num} className={done ? 'flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/20 text-xs text-emerald-300' : 'flex h-6 w-6 items-center justify-center rounded-full bg-white/5 text-xs text-dim'}>{num}</span>
+                        return <span key={num} className={done ? 'flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/20 text-xs text-status-success' : 'flex h-6 w-6 items-center justify-center rounded-full bg-line/5 text-xs text-dim'}>{num}</span>
                       })}
                     </div>
                     <span className="text-xs font-mono text-soft">
@@ -880,8 +883,8 @@ export function ClientView({
                       onClick={() => updatePack({ ...pack, paid: !pack.paid })}
                       className={
                         pack.paid
-                          ? 'rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300 transition-colors hover:bg-emerald-500/25'
-                          : 'rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-300 transition-colors hover:bg-amber-500/20'
+                          ? 'rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-status-success transition-colors hover:bg-emerald-500/25'
+                          : 'rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-status-warn transition-colors hover:bg-amber-500/20'
                       }
                     >
                       {pack.paid ? 'Pack pagado' : 'Pack sin pagar'}
@@ -912,7 +915,7 @@ export function ClientView({
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="h-7 px-2 text-[11px] text-red-400 hover:text-red-300"
+                      className="h-7 px-2 text-[11px] text-status-danger hover:text-status-danger"
                       onClick={() => updatePack({ total: 0, completed: 0 })}
                     >
                       Quitar
@@ -928,7 +931,7 @@ export function ClientView({
                   aria-valuemin={0}
                   aria-valuemax={pack.total}
                   aria-valuenow={Math.min(approvedPack, pack.total)}
-                  className="h-1.5 overflow-hidden rounded-full bg-white/[0.07]"
+                  className="h-1.5 overflow-hidden rounded-full bg-line/[0.07]"
                 >
                   <div className="h-full rounded-full bg-emerald-400/80 transition-all" style={{ width: `${Math.min(100, approvedPack / pack.total * 100)}%` }} />
                 </div>
@@ -950,7 +953,7 @@ export function ClientView({
 
         {/* TAB: NOTAS */}
         <TabsContent value="notas">
-          <div className="space-y-3 rounded-xl border border-white/[0.08] bg-surface p-4">
+          <div className="space-y-3 rounded-xl border border-line/[0.08] bg-surface p-4">
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-xs font-semibold text-foreground">Notas del cliente</h3>
@@ -979,7 +982,7 @@ export function ClientView({
               }}
               rows={14}
               placeholder="Escribe indicaciones, estilo de edición, enlaces, tipografías o preferencias del cliente..."
-              className="w-full rounded-lg border border-white/[0.08] bg-canvas p-3.5 text-xs leading-relaxed text-foreground placeholder:text-[#525866] focus:border-blue-500/60 focus:outline-none"
+              className="w-full rounded-lg border border-line/[0.08] bg-canvas p-3.5 text-xs leading-relaxed text-foreground placeholder:text-dim focus:border-blue-500/60 focus:outline-none"
             />
           </div>
         </TabsContent>
@@ -987,7 +990,9 @@ export function ClientView({
         {/* TAB: MOTION GRAPHICS */}
         <TabsContent value="motion-graphics" className="space-y-4">
           <MotionWorkspacePanel folder={client.folderName} name={client.displayName} projects={pendingProjects.map(p => p.folderName)} />
-          <div className="space-y-3 rounded-xl border border-white/[0.08] bg-surface p-4">
+          <details className="workspace-panel p-4">
+            <summary className="cursor-pointer text-xs font-semibold text-soft">Documentación y renders anteriores {mgFiles.length > 0 ? '(' + mgFiles.length + ')' : ''}</summary>
+          <div className="mt-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-xs font-semibold text-foreground">
@@ -1029,7 +1034,7 @@ export function ClientView({
               }}
               rows={8}
               placeholder="Ej: Lower thirds minimalistas en Inter Bold, paleta #3B82F6 y #0B0C0E, transiciones spring(damping: 14), 60fps..."
-              className="w-full rounded-lg border border-white/[0.08] bg-canvas p-3.5 text-xs leading-relaxed text-foreground placeholder:text-[#525866] focus:border-blue-500/60 focus:outline-none"
+              className="w-full rounded-lg border border-line/[0.08] bg-canvas p-3.5 text-xs leading-relaxed text-foreground placeholder:text-dim focus:border-blue-500/60 focus:outline-none"
             />
           </div>
 
@@ -1052,8 +1057,8 @@ export function ClientView({
             </div>
 
             {mgFiles.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-white/[0.08] bg-inset py-10 text-center">
-                <Sparkles className="mb-2 h-7 w-7 text-[#525866]" />
+              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-line/[0.08] bg-inset py-10 text-center">
+                <Sparkles className="mb-2 h-7 w-7 text-dim" />
                 <p className="text-xs font-medium text-soft">
                   No hay vídeos exportados
                 </p>
@@ -1066,7 +1071,7 @@ export function ClientView({
                 {mgFiles.map((f) => (
                   <div
                     key={f.filePath}
-                    className="flex flex-col overflow-hidden rounded-lg border border-white/[0.08] bg-surface transition-colors hover:border-white/[0.16]"
+                    className="flex flex-col overflow-hidden rounded-lg border border-line/[0.08] bg-surface transition-colors hover:border-line/[0.16]"
                   >
                     <button
                       type="button"
@@ -1098,6 +1103,7 @@ export function ClientView({
               </div>
             )}
           </div>
+          </details>
         </TabsContent>
       </Tabs>
 

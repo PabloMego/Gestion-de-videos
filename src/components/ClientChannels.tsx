@@ -48,10 +48,10 @@ export function ClientChannels({ folderName }: { folderName: string }) {
   }
 
   return (
-    <section className="space-y-3 rounded-xl border border-white/[0.08] bg-surface p-4">
+    <section className="space-y-3 rounded-xl border border-line/[0.08] bg-surface p-4">
       <div className="flex items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-          <Link2 className="h-4 w-4 text-blue-300" />
+          <Link2 className="h-4 w-4 text-status-info" />
           Canales del cliente
         </h2>
         <Button size="sm" variant="ghost" onClick={edit}>
@@ -67,7 +67,7 @@ export function ClientChannels({ folderName }: { folderName: string }) {
               key={key}
               type="button"
               onClick={() => url ? window.konoApi.openExternalUrl(url).catch(() => toast.error(`No se pudo abrir ${label}.`)) : edit()}
-              className="flex min-w-0 items-center gap-3 rounded-lg border border-white/[0.06] bg-[#101115] p-2.5 text-left transition hover:border-white/15 hover:bg-[#191B22] focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+              className="flex min-w-0 items-center gap-3 rounded-lg border border-line/[0.06] bg-inset p-2.5 text-left transition hover:border-line/15 hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
             >
               <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${color}`}>
                 <Icon className="h-4 w-4" />
@@ -91,7 +91,7 @@ export function ClientChannels({ folderName }: { folderName: string }) {
               <DialogDescription>Añade perfiles y elige cuál se usará para la foto del cliente.</DialogDescription>
             </DialogHeader>
             {draft && <ClientSocialFields links={draft} onChange={setDraft} disabled={saving} />}
-            {error && <p role="alert" className="text-xs text-red-300">{error}</p>}
+            {error && <p role="alert" className="text-xs text-status-danger">{error}</p>}
             <DialogFooter>
               <Button type="submit" disabled={saving}>{saving ? 'Guardando…' : 'Guardar enlaces'}</Button>
             </DialogFooter>

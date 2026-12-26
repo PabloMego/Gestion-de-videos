@@ -25,19 +25,19 @@ const MODE_META: Record<
     label: 'Tiempo de trabajo',
     subtitle: 'Bloque de enfoque profundo de 25 minutos',
     accent: 'text-primary',
-    ring: '#d8ef9b',
+    ring: 'hsl(var(--primary))',
   },
   short_break: {
     label: 'Descanso corto',
     subtitle: 'Pausa breve de 5 minutos para despejar la mente',
-    accent: 'text-sky-400',
-    ring: '#7dd3fc',
+    accent: 'text-status-info',
+    ring: 'hsl(var(--brand-blue))',
   },
   long_break: {
     label: 'Descanso largo',
     subtitle: 'Pausa de recuperación de 15 minutos',
-    accent: 'text-amber-400',
-    ring: '#fcd34d',
+    accent: 'text-status-warn',
+    ring: 'hsl(var(--status-warn))',
   },
 }
 
@@ -63,7 +63,7 @@ export function PomodoroView({
       </header>
       <div className="workspace-panel space-y-5 p-5 lg:p-6">
         {/* Mode Selector */}
-        <div className="grid grid-cols-3 gap-1.5 rounded-lg border border-white/[0.06] bg-inset p-1">
+        <div className="grid grid-cols-3 gap-1.5 rounded-lg border border-line/[0.06] bg-inset p-1">
           <button
             onClick={() => onChangeMode('work')}
             aria-pressed={mode === 'work'}
@@ -83,11 +83,11 @@ export function PomodoroView({
             className={cn(
               'flex items-center justify-center gap-1.5 rounded-md py-2 text-xs font-medium transition-colors',
               mode === 'short_break'
-                ? 'bg-sky-400/10 text-sky-200'
+                ? 'bg-sky-400/10 text-status-info'
                 : 'text-soft hover:text-foreground'
             )}
           >
-            <Coffee className="h-3.5 w-3.5 text-sky-400" />
+            <Coffee className="h-3.5 w-3.5 text-status-info" />
             Descanso corto
           </button>
           <button
@@ -96,18 +96,18 @@ export function PomodoroView({
             className={cn(
               'flex items-center justify-center gap-1.5 rounded-md py-2 text-xs font-medium transition-colors',
               mode === 'long_break'
-                ? 'bg-amber-400/10 text-amber-200'
+                ? 'bg-amber-400/10 text-status-warn'
                 : 'text-soft hover:text-foreground'
             )}
           >
-            <Palmtree className="h-3.5 w-3.5 text-amber-400" />
+            <Palmtree className="h-3.5 w-3.5 text-status-warn" />
             Descanso largo
           </button>
         </div>
 
         {/* Clock Display */}
-        <div className="flex flex-col items-center rounded-2xl border border-white/[0.06] bg-[radial-gradient(ellipse_at_top,#2b3021,#151711_62%)] px-6 py-8 text-center">
-          <div className="grid h-56 w-56 place-items-center rounded-full p-1.5" style={{ background: `conic-gradient(${meta.ring} ${progressPercent}%, #34382e 0)` }}>
+        <div className="flex flex-col items-center rounded-2xl border border-line/[0.06] bg-gradient-to-b from-brand-lilac/20 to-canvas px-6 py-8 text-center">
+          <div className="grid h-56 w-56 place-items-center rounded-full p-1.5" style={{ background: `conic-gradient(${meta.ring} ${progressPercent}%, hsl(var(--border)) 0)` }}>
             <div className="flex h-full w-full flex-col items-center justify-center rounded-full bg-inset">
               <p className="text-xs font-medium text-soft">{meta.label}</p>
               <p className={cn('mt-1 text-5xl font-semibold tracking-[-0.06em] tabular-nums', meta.accent)}>{formattedTime}</p>
@@ -153,19 +153,19 @@ export function PomodoroView({
           </div>
 
           <div className="grid grid-cols-3 gap-2.5">
-            <div className="rounded-lg border border-white/[0.06] border-l-2 border-l-emerald-500 bg-inset p-3">
+            <div className="rounded-lg border border-line/[0.06] border-l-2 border-l-emerald-500 bg-inset p-3">
               <div className="text-[11px] text-soft">Pomodoros</div>
               <div className="mt-1 text-xl font-semibold tabular-nums text-foreground">
                 {stats.pomodorosCompleted}
               </div>
             </div>
-            <div className="rounded-lg border border-white/[0.06] border-l-2 border-l-sky-500 bg-inset p-3">
+            <div className="rounded-lg border border-line/[0.06] border-l-2 border-l-sky-500 bg-inset p-3">
               <div className="text-[11px] text-soft">Descansos cortos</div>
               <div className="mt-1 text-xl font-semibold tabular-nums text-foreground">
                 {stats.shortBreaksCompleted}
               </div>
             </div>
-            <div className="rounded-lg border border-white/[0.06] border-l-2 border-l-amber-500 bg-inset p-3">
+            <div className="rounded-lg border border-line/[0.06] border-l-2 border-l-amber-500 bg-inset p-3">
               <div className="text-[11px] text-soft">Descansos largos</div>
               <div className="mt-1 text-xl font-semibold tabular-nums text-foreground">
                 {stats.longBreaksCompleted}

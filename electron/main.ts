@@ -54,8 +54,10 @@ import {
   saveProjectMeta,
   setProjectStatus,
 } from './workspaceFs'
-import { existingChild, getProfile, saveProfile, setProfileAvatar, getProduction, saveProduction, getManual, saveManual, listMotions, createMotion, updateMotion, reserveMotionVersion, attachMotionReferences } from './production'
-import type { ClientProfile, ProductionDetails, MotionRecord, MotionSpec } from './types'
+import { isLocalVideo, localVideoResponse } from './localVideo'
+import { listReferenceLinks, addReferenceLink, removeReferenceLink, referenceDirectory } from './referenceLinks'
+import { existingChild, getProfile, saveProfile, setProfileAvatar, getProduction, saveProduction, getManual, saveManual, listMotions, createMotion, updateMotion, reserveMotionVersion, previewMotionVersion, readMotionVersionPrompt, attachMotionReferences } from './production'
+import type { ClientProfile, ProductionDetails, MotionRecord, MotionSpec, ReferenceLinkInput } from './types'
 import type { AppSettings, ClientLinks, ClientSetup, PomodoroStats, ProjectStatus, VideoTaskChange } from './types'
 
 let mainWindow: BrowserWindow | null = null
@@ -150,8 +152,8 @@ function createWindow(): void {
     height: 900,
     minWidth: 1100,
     minHeight: 700,
-    title: 'Kono Workspace',
-    backgroundColor: '#0B0C0E',
+    title: isPreview ? 'Kono Workspace - Preview' : 'Kono Workspace',
+    backgroundColor: '#FFF7EA',
     frame: false,
     titleBarStyle: 'hidden',
     icon: getIconPath(),
@@ -226,8 +228,12 @@ function registerIpcHandlers(): void {
   ipcMain.handle('summary:global', () => getGlobalSummary())
 
   // References
+  ipcMain.handle('references:links:list', (_e, targetDir: string) => listReferenceLinks(getClientsRoot(), targetDir))
+  ipcMain.handle('references:links:add', (_e, targetDir: string, input: ReferenceLinkInput) => addReferenceLink(getClientsRoot(), targetDir, input))
+  ipcMain.handle('references:links:remove', (_e, targetDir: string, id: string) => removeReferenceLink(getClientsRoot(), targetDir, id))
   ipcMain.handle('references:list', (_e, targetDir: string) => listReferences(targetDir))
   ipcMain.handle('references:add', async (_e, targetDir: string) => {
+    referenceDirectory(getClientsRoot(), targetDir)
     if (!mainWindow) return 0
     const res = await dialog.showOpenDialog(mainWindow, {
       title: 'Seleccionar archivos de referencia',
@@ -295,7 +301,9 @@ function registerIpcHandlers(): void {
   ipcMain.handle('production:packApproved', (_e, folder: string) => getApprovedPackCount(folder))
   ipcMain.handle('motion:create', (_e, folder: string, name: string, description: string, category: string, spec: MotionSpec) => createMotion(clientDir(folder), name, description, category, spec))
   ipcMain.handle('motion:update', (_e, folder: string, id: string, update: Partial<MotionRecord>) => updateMotion(clientDir(folder), id, update))
-  ipcMain.handle('motion:reserve', (_e, folder: string, name: string, id: string, notes: string) => reserveMotionVersion(clientDir(folder), name, id, notes))
+  ipcMain.handle('motion:preview', (_e, folder: string, name: string, id: string, notes: string) => previewMotionVersion(clientDir(folder), name, id, notes))
+  ipcMain.handle('motion:readPrompt', (_e, folder: string, id: string, version: string) => readMotionVersionPrompt(clientDir(folder), id, version))
+  ipcMain.handle('motion:reserve', (_e, folder: string, name: string, id: string, notes: string, expected?: { version: string; prompt: string }) => reserveMotionVersion(clientDir(folder), name, id, notes, expected))
 
   // Motion Graphics
   ipcMain.handle('mg:get', (_e, clientFolder: string) => getMotionGraphics(clientFolder))
@@ -508,7 +516,17 @@ function registerIpcHandlers(): void {
   ipcMain.handle('window:close', () => mainWindow?.close())
 }
 
-const gotSingleInstanceLock = app.requestSingleInstanceLock()
+// A disposable development profile keeps previews away from installed user data.
+const isPreview = !app.isPackaged && process.env.KONO_WORKSPACE_PREVIEW === '1'
+if (isPreview) {
+  app.setName('Kono Workspace Preview')
+  app.setAppUserModelId('com.kono.workspace.preview')
+  const previewDir = path.resolve(process.cwd(), '.kono-preview')
+  fs.mkdirSync(previewDir, { recursive: true })
+  app.setPath('userData', previewDir)
+}
+
+const gotSingleInstanceLock = isPreview || app.requestSingleInstanceLock()
 if (!gotSingleInstanceLock) {
   app.quit()
 } else {
@@ -529,6 +547,7 @@ if (!gotSingleInstanceLock) {
         if (!filePath || !fs.existsSync(filePath)) {
           return new Response('Not found', { status: 404 })
         }
+        if (isLocalVideo(filePath)) return localVideoResponse(getClientsRoot(), filePath, request)
         return net.fetch(pathToFileURL(filePath).toString())
       } catch {
         return new Response('Bad request', { status: 400 })

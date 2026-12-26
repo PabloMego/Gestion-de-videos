@@ -10,6 +10,7 @@ import {
   upsertClientRecord,
   upsertProjectRecord,
 } from './db'
+import { referenceDirectory, listReferenceLinks } from './referenceLinks'
 import { ensureMotionWorkspace, getProduction, manualAvatar } from './production'
 import { probeVideo } from './ffmpeg'
 import type {
@@ -236,7 +237,6 @@ export function listClients(): ClientInfo[] {
 
     const videosDir = path.join(clientPath, 'Videos')
     const hechosDir = path.join(clientPath, 'Hechos')
-    const refDir = path.join(clientPath, 'Referencias')
     const notesPath = path.join(clientPath, 'notas.txt')
 
     const pendingCount = fs.existsSync(videosDir)
@@ -256,9 +256,12 @@ export function listClients(): ClientInfo[] {
       }
     }
 
-    const referencesCount = fs.existsSync(refDir)
-      ? fs.readdirSync(refDir, { withFileTypes: true }).filter((d) => d.isFile() && isMediaFile(d.name)).length
-      : 0
+    let referencesCount = 0
+    try {
+      const safeRefDir = referenceDirectory(root, clientPath)
+      if (safeRefDir) referencesCount = fs.readdirSync(safeRefDir, { withFileTypes: true }).filter(d => d.isFile() && isMediaFile(d.name)).length
+      referencesCount += listReferenceLinks(root, clientPath).length
+    } catch { /* Invalid metadata is reported in the reference panel. */ }
 
     let notesContent = ''
     let hasNotes = false
@@ -440,10 +443,15 @@ export function listProjects(clientFolder: string): {
         .filter((d) => d.isFile() && isVideoFile(d.name))
         .map((d) => d.name)
 
-      const hasWatermarkVideo = topFiles.some((f) => f.includes('MA'))
-      const hasFinalVideo = topFiles.some((f) => !f.includes('MA'))
+      let hasWatermarkVideo = topFiles.some((f) => f.includes('MA'))
+      let hasFinalVideo = topFiles.some((f) => !f.includes('MA'))
       const sinMaDir = path.join(projPath, 'Renders', 'Sin marca de agua')
       const conMaDir = path.join(projPath, 'Renders', 'Con marca de agua')
+      const renderCount = (dir: string) => fs.existsSync(dir) ? fs.readdirSync(dir,{withFileTypes:true}).filter(d => d.isFile() && isVideoFile(d.name)).length : 0
+      const cleanRenders = renderCount(sinMaDir)
+      const watermarkRenders = renderCount(conMaDir)
+      hasFinalVideo ||= cleanRenders > 0
+      hasWatermarkVideo ||= watermarkRenders > 0
       const firstInDir = (dir: string): string | null => {
         if (!fs.existsSync(dir)) return null
         const f = sortNaturally(
@@ -475,7 +483,7 @@ export function listProjects(clientFolder: string): {
         path: projPath,
         status,
         archived: false,
-        videoCount: topFiles.length,
+        videoCount: topFiles.length + cleanRenders + watermarkRenders,
         hasWatermarkVideo,
         hasFinalVideo,
         previewVideoPath,
@@ -857,8 +865,8 @@ export async function listSourceVideos(projectPath: string): Promise<VideoFileIn
 }
 
 export function listReferences(targetDir: string): ReferenceFileInfo[] {
-  const refDir = path.join(targetDir, 'Referencias')
-  if (!fs.existsSync(refDir)) return []
+  const refDir = referenceDirectory(getClientsRoot(), targetDir)
+  if (!refDir) return []
 
   const files = fs
     .readdirSync(refDir, { withFileTypes: true })
@@ -880,26 +888,25 @@ export function listReferences(targetDir: string): ReferenceFileInfo[] {
 }
 
 export function addReferences(targetDir: string, sourcePaths: string[]): number {
-  const refDir = path.join(targetDir, 'Referencias')
-  if (!fs.existsSync(refDir)) {
-    fs.mkdirSync(refDir, { recursive: true })
-  }
+  const refDir = referenceDirectory(getClientsRoot(), targetDir, true)!
 
   let added = 0
   for (const src of sourcePaths) {
-    if (!fs.existsSync(src)) continue
+    if (!fs.statSync(src, { throwIfNoEntry: false })?.isFile() || !isMediaFile(src)) continue
     const fileName = path.basename(src)
     const dest = getUniqueDestPath(refDir, fileName)
-    fs.copyFileSync(src, dest)
+    fs.copyFileSync(src, dest, fs.constants.COPYFILE_EXCL)
     added++
   }
   return added
 }
 
 export function deleteReference(filePath: string): void {
-  if (fs.existsSync(filePath)) {
-    fs.rmSync(filePath, { force: true })
-  }
+  if (!path.isAbsolute(filePath) || path.basename(path.dirname(filePath)).toLowerCase() !== 'referencias' || !isMediaFile(filePath)) throw new Error('Referencia no válida.')
+  const dir = referenceDirectory(getClientsRoot(), path.dirname(path.dirname(filePath)))
+  if (!dir || path.relative(dir, path.resolve(filePath)) !== path.basename(filePath)) throw new Error('Referencia fuera del espacio de trabajo.')
+  const stat = fs.lstatSync(filePath, { throwIfNoEntry: false })
+  if (stat?.isFile() && !stat.isSymbolicLink()) fs.unlinkSync(filePath)
 }
 
 export function getClientNotes(clientFolder: string): string {

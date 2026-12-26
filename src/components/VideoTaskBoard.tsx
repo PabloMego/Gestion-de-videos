@@ -8,9 +8,9 @@ import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 
 const columns = [
-  { status: 'todo', label: 'Sin empezar', icon: Circle, color: 'bg-slate-400/10 text-slate-200', surface: 'bg-slate-400/[0.03]' },
-  { status: 'doing', label: 'En progreso', icon: Circle, color: 'bg-blue-400/15 text-blue-200', surface: 'bg-blue-400/[0.05]' },
-  { status: 'done', label: 'Listo', icon: Check, color: 'bg-emerald-400/15 text-emerald-200', surface: 'bg-emerald-400/[0.05]' },
+  { status: 'todo', label: 'Sin empezar', icon: Circle, color: 'bg-slate-400/10 text-status-neutral', surface: 'bg-slate-400/[0.03]' },
+  { status: 'doing', label: 'En progreso', icon: Circle, color: 'bg-blue-400/15 text-status-info', surface: 'bg-blue-400/[0.05]' },
+  { status: 'done', label: 'Listo', icon: Check, color: 'bg-emerald-400/15 text-status-success', surface: 'bg-emerald-400/[0.05]' },
 ] as const
 
 const taskTemplates: Record<string, string[]> = {
@@ -72,10 +72,10 @@ export function VideoTaskBoard({ folderName, itemPath }: VideoTaskBoardProps) {
   const completed = tasks?.filter((task) => task.status === 'done').length ?? 0
 
   return (
-    <section className="space-y-4 rounded-2xl border border-white/[0.08] bg-surface p-4 sm:p-5">
+    <section className="space-y-4 rounded-2xl border border-line/[0.08] bg-surface p-4 sm:p-5">
       <header className="flex items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-          <ListTodo className="h-4 w-4 text-blue-300" />
+          <ListTodo className="h-4 w-4 text-status-info" />
           Tareas del vídeo
         </h2>
         {!!tasks?.length && <span className="text-xs tabular-nums text-soft">{completed} de {tasks.length} listas</span>}
@@ -89,7 +89,7 @@ export function VideoTaskBoard({ folderName, itemPath }: VideoTaskBoardProps) {
             return (
               <div
                 key={status}
-                className={cn('min-w-0 space-y-3 rounded-xl border border-white/[0.07] p-3', surface,
+                className={cn('min-w-0 space-y-3 rounded-xl border border-line/[0.07] p-3', surface,
                   dropTarget === status && 'border-blue-400/60 ring-1 ring-blue-400/30')}
                 onDragOver={(event) => {
                   if (busy || !dragging) return
@@ -125,20 +125,20 @@ export function VideoTaskBoard({ folderName, itemPath }: VideoTaskBoardProps) {
                     }}
                     onDragEnd={resetDrag}
                     onClick={() => edit(task)}
-                    className={cn('group flex w-full items-start gap-2.5 rounded-lg border border-white/[0.08] bg-[#17191F] p-3 text-left transition hover:border-white/20 hover:bg-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring', dragging === task.id && 'opacity-50')}
+                    className={cn('group flex w-full items-start gap-2.5 rounded-lg border border-line/[0.08] bg-surface p-3 text-left transition hover:border-line/20 hover:bg-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring', dragging === task.id && 'opacity-50')}
                   >
                     <FileText className="mt-0.5 h-3.5 w-3.5 shrink-0 text-soft" />
                     <span className="min-w-0 flex-1">
                       <span className="block break-words text-sm font-medium leading-snug text-foreground">{task.title}</span>
                       {task.notes && <span className="mt-1 line-clamp-2 whitespace-pre-wrap break-words text-xs text-soft">{task.notes}</span>}
                     </span>
-                    <GripVertical className="mt-0.5 h-3.5 w-3.5 shrink-0 cursor-grab text-[#656D7A] group-hover:text-soft" />
+                    <GripVertical className="mt-0.5 h-3.5 w-3.5 shrink-0 cursor-grab text-soft group-hover:text-soft" />
                   </button>
                 ))}
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="w-full justify-start border border-dashed border-white/10 text-[#C7CAD0]"
+                  className="w-full justify-start border border-dashed border-line/10 text-soft"
                   onClick={() => edit({ id: '', title: '', notes: '', status })}
                   disabled={busy}
                 >
@@ -177,7 +177,7 @@ export function VideoTaskBoard({ folderName, itemPath }: VideoTaskBoardProps) {
                   maxLength={2000}
                   value={draft.notes}
                   onChange={(event) => setDraft({ ...draft, notes: event.target.value })}
-                  className="w-full rounded-md border border-white/10 bg-[#101115] p-2.5 text-sm focus-visible:outline focus-visible:outline-ring"
+                  className="w-full rounded-md border border-line/10 bg-inset p-2.5 text-sm focus-visible:outline focus-visible:outline-ring"
                 />
               </label>
               <label className="block space-y-1.5 text-xs font-medium">
@@ -185,7 +185,7 @@ export function VideoTaskBoard({ folderName, itemPath }: VideoTaskBoardProps) {
                 <select
                   value={draft.status}
                   onChange={(event) => setDraft({ ...draft, status: event.target.value as VideoTaskStatus })}
-                  className="block h-9 w-full rounded-md border border-white/10 bg-surface px-3 text-sm"
+                  className="block h-9 w-full rounded-md border border-line/10 bg-surface px-3 text-sm"
                 >
                   {columns.map(({ status, label }) => <option key={status} value={status}>{label}</option>)}
                 </select>
