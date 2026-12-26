@@ -989,7 +989,7 @@ export function ClientView({
 
         {/* TAB: MOTION GRAPHICS */}
         <TabsContent value="motion-graphics" className="space-y-4">
-          <MotionWorkspacePanel folder={client.folderName} name={client.displayName} projects={pendingProjects.map(p => p.folderName)} />
+          <MotionWorkspacePanel folder={client.folderName} name={client.displayName} projects={pendingProjects.map(p => p.folderName)} clientPath={client.path} projectPaths={Object.fromEntries(pendingProjects.map(p => [p.folderName,p.path]))} refreshToken={refreshToken} />
           <details className="workspace-panel p-4">
             <summary className="cursor-pointer text-xs font-semibold text-soft">Documentación y renders anteriores {mgFiles.length > 0 ? '(' + mgFiles.length + ')' : ''}</summary>
           <div className="mt-4 space-y-3">

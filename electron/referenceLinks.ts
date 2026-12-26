@@ -26,6 +26,7 @@ export function referenceDirectory(root: string, target: string, create = false)
   const parts = relative.split(path.sep)
   const normal = (part: string) => part.toLowerCase()
   const valid = parts.length === 1 ||
+    (parts.length === 2 && normal(parts[1]) === 'motion graphics') ||
     (parts.length === 3 && ['videos','hechos'].includes(normal(parts[1])) && !parts[2].startsWith('.')) ||
     (parts.length === 4 && normal(parts[1]) === 'hechos' && normal(parts[2]) === '.proyectos_archivados' && !parts[3].startsWith('.'))
   if (!relative || path.isAbsolute(relative) || parts[0] === '..' || parts[0].startsWith('.') || !valid) {
