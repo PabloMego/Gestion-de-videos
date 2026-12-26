@@ -64,8 +64,8 @@ export function CompletedPublicationDialog({ folderName, item, onClose, onSaved 
             <DialogTitle>Editar título y miniatura</DialogTitle>
             <DialogDescription className="truncate">{item.name}</DialogDescription>
           </DialogHeader>
-          <div className="overflow-hidden rounded-xl border border-white/10 bg-[#0F0F0F]">
-            <div className="aspect-video overflow-hidden bg-[#101115]">
+          <div className="overflow-hidden rounded-xl border border-line/10 bg-[#0F0F0F]">
+            <div className="aspect-video overflow-hidden bg-inset">
               {thumbnail ? (
                 <img src={mediaUrl(thumbnail)} alt="Vista previa de la miniatura" className="h-full w-full object-cover" />
               ) : (
@@ -90,7 +90,7 @@ export function CompletedPublicationDialog({ folderName, item, onClose, onSaved 
               </Button>
             )}
           </div>
-          {error && <p role="alert" className="text-xs text-red-300">{error}</p>}
+          {error && <p role="alert" className="text-xs text-status-danger">{error}</p>}
           <DialogFooter>
             <Button type="button" variant="secondary" disabled={busy} onClick={onClose}>Cancelar</Button>
             <Button type="submit" disabled={busy || !title.trim()}>

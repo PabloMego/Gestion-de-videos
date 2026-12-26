@@ -68,7 +68,7 @@ export function CreateClientDialog({ open, onOpenChange, onCreate }: CreateClien
         <form onSubmit={handleSubmit} className="space-y-5">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <UserPlus className="h-5 w-5 text-blue-300" />
+              <UserPlus className="h-5 w-5 text-status-info" />
               Nuevo cliente
             </DialogTitle>
             <DialogDescription>
@@ -98,7 +98,7 @@ export function CreateClientDialog({ open, onOpenChange, onCreate }: CreateClien
                   checked={orderType === value}
                   onChange={() => setOrderType(value)}
                 />
-                <span className="flex min-h-12 items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-inset p-2 text-center text-xs text-[#C7CAD0] peer-checked:border-blue-400/60 peer-checked:bg-blue-500/15 peer-checked:text-blue-100 peer-focus-visible:ring-2 peer-focus-visible:ring-blue-400">
+                <span className="flex min-h-12 items-center justify-center gap-1.5 rounded-lg border border-line/10 bg-inset p-2 text-center text-xs text-soft peer-checked:border-blue-400/60 peer-checked:bg-blue-500/15 peer-checked:text-status-info peer-focus-visible:ring-2 peer-focus-visible:ring-blue-400">
                   {Icon && <Icon className="hidden h-3.5 w-3.5 shrink-0 sm:block" />}
                   {label}
                 </span>
@@ -107,7 +107,7 @@ export function CreateClientDialog({ open, onOpenChange, onCreate }: CreateClien
           </fieldset>
 
           {orderType !== 'none' && (
-            <div className="space-y-3 rounded-xl border border-white/[0.08] bg-inset p-3">
+            <div className="space-y-3 rounded-xl border border-line/[0.08] bg-inset p-3">
               {orderType === 'pack' ? (
                 <label className="block space-y-1.5 text-xs font-medium">
                   Vídeos incluidos
@@ -122,7 +122,7 @@ export function CreateClientDialog({ open, onOpenChange, onCreate }: CreateClien
               <label className="block space-y-1.5 text-xs font-medium">
                 Estado del pago
                 <select
-                  className="block h-9 w-full rounded-md border border-white/10 bg-surface px-3 text-sm text-foreground"
+                  className="block h-9 w-full rounded-md border border-line/10 bg-surface px-3 text-sm text-foreground"
                   value={paid ? 'paid' : 'unpaid'}
                   onChange={(e) => setPaid(e.target.value === 'paid')}
                 >
@@ -133,7 +133,7 @@ export function CreateClientDialog({ open, onOpenChange, onCreate }: CreateClien
             </div>
           )}
 
-          {error && <p role="alert" className="text-xs text-red-300">{error}</p>}
+          {error && <p role="alert" className="text-xs text-status-danger">{error}</p>}
 
           <DialogFooter>
             <Button type="button" variant="secondary" onClick={() => onOpenChange(false)} disabled={loading}>

@@ -16,6 +16,13 @@ import type { ClientInfo, GlobalSummaryItem } from '@/types/workspace'
 import type { ClientSetup } from '../electron/types'
 
 export default function App() {
+  const [darkMode, setDarkMode] = useState(() => {
+    try { return localStorage.getItem('kono.theme') === 'dark' } catch { return false }
+  })
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', darkMode)
+    try { localStorage.setItem('kono.theme', darkMode ? 'dark' : 'light') } catch { /* preference is optional */ }
+  }, [darkMode])
   const [section, setSection] = useState<ActiveSection>('home')
   const [clients, setClients] = useState<ClientInfo[]>([])
   const [selectedClientFolder, setSelectedClientFolder] = useState<string | null>(null)
@@ -97,7 +104,7 @@ export default function App() {
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-canvas text-foreground">
-      <TitleBar />
+      <TitleBar darkMode={darkMode} onToggleTheme={() => setDarkMode(v => !v)} />
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <Sidebar
@@ -256,13 +263,13 @@ export default function App() {
       )}
 
       <Toaster
-        theme="dark"
+        theme={darkMode ? "dark" : "light"}
         position="bottom-right"
         toastOptions={{
           style: {
-            background: '#242720',
-            border: '1px solid rgba(255,255,255,0.1)',
-            color: '#F1F4EB',
+            background: 'hsl(var(--surface))',
+            border: '1px solid hsl(var(--border))',
+            color: 'hsl(var(--foreground))',
             fontSize: '12px',
           },
         }}

@@ -101,12 +101,12 @@ export function ReferencesGrid({
       {loading ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-56 animate-pulse rounded-lg border border-white/[0.06] bg-surface" />
+            <div key={i} className="h-56 animate-pulse rounded-lg border border-line/[0.06] bg-surface" />
           ))}
         </div>
       ) : items.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-white/[0.08] bg-inset py-14 text-center">
-          <ImageIcon className="mb-2.5 h-8 w-8 text-[#525866]" />
+        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-line/[0.08] bg-inset py-14 text-center">
+          <ImageIcon className="mb-2.5 h-8 w-8 text-dim" />
           <p className="text-xs font-medium text-soft">{emptyMessage}</p>
           <p className="mt-1 text-[11px] text-dim">
             Puedes añadir imágenes (.jpg, .png) o vídeos (.mp4, .mov, .avi, .mkv)
@@ -117,7 +117,7 @@ export function ReferencesGrid({
           {items.map((item) => (
             <div
               key={item.filePath}
-              className="group flex flex-col overflow-hidden rounded-lg border border-white/[0.08] bg-surface transition-colors hover:border-white/[0.16]"
+              className="group flex flex-col overflow-hidden rounded-lg border border-line/[0.08] bg-surface transition-colors hover:border-line/[0.16]"
             >
               <button
                 type="button"

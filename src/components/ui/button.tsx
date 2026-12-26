@@ -8,13 +8,13 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-[#e1f7ad]',
-        secondary: 'bg-white/[0.06] text-foreground border border-white/[0.08] hover:bg-white/[0.1]',
-        ghost: 'text-soft hover:bg-white/[0.06] hover:text-foreground',
-        destructive: 'bg-red-500/15 text-red-400 border border-red-500/25 hover:bg-red-500/25',
-        outline: 'border border-white/[0.1] bg-transparent text-foreground hover:bg-white/[0.05]',
-        youtube: 'border border-red-400/20 bg-red-400/10 text-red-200 hover:bg-red-400/20',
-        drive: 'border border-emerald-400/20 bg-emerald-400/10 text-emerald-200 hover:bg-emerald-400/20',
+        default: 'bg-primary text-primary-foreground hover:bg-primary/90',
+        secondary: 'bg-line/[0.06] text-foreground border border-line/[0.08] hover:bg-line/[0.1]',
+        ghost: 'text-soft hover:bg-line/[0.06] hover:text-foreground',
+        destructive: 'bg-red-500/15 text-status-danger border border-red-500/25 hover:bg-red-500/25',
+        outline: 'border border-line/[0.1] bg-transparent text-foreground hover:bg-line/[0.05]',
+        youtube: 'border border-red-400/20 bg-red-400/10 text-status-danger hover:bg-red-400/20',
+        drive: 'border border-emerald-400/20 bg-emerald-400/10 text-status-success hover:bg-emerald-400/20',
       },
       size: {
         default: 'min-h-9 px-3 py-1.5',

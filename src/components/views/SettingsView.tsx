@@ -160,22 +160,22 @@ export function SettingsView({ onRootChanged }: SettingsViewProps) {
 
         {/* Service Cards */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="flex flex-col justify-between gap-3 rounded-lg border border-white/[0.07] bg-inset p-3.5">
+          <div className="flex flex-col justify-between gap-3 rounded-lg border border-line/[0.07] bg-inset p-3.5">
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Video className="h-4 w-4 text-red-500" />
+                <Video className="h-4 w-4 text-status-danger" />
                 <div>
                   <div className="text-sm font-medium text-foreground">YouTube</div>
                   <div className="text-[11px] text-dim">Subida como oculto</div>
                 </div>
               </div>
               {authStatus?.youtubeConnected ? (
-                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-400">
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-status-success">
                   <CheckCircle2 className="h-3 w-3" />
                   Conectado
                 </span>
               ) : (
-                <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[10px] text-soft">
+                <span className="rounded-full border border-line/[0.08] bg-line/[0.04] px-2 py-0.5 text-[10px] text-soft">
                   Sin conectar
                 </span>
               )}
@@ -198,22 +198,22 @@ export function SettingsView({ onRootChanged }: SettingsViewProps) {
             )}
           </div>
 
-          <div className="flex flex-col justify-between gap-3 rounded-lg border border-white/[0.07] bg-inset p-3.5">
+          <div className="flex flex-col justify-between gap-3 rounded-lg border border-line/[0.07] bg-inset p-3.5">
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2">
-                <HardDrive className="h-4 w-4 text-emerald-500" />
+                <HardDrive className="h-4 w-4 text-status-success" />
                 <div>
                   <div className="text-sm font-medium text-foreground">Google Drive</div>
                   <div className="text-[11px] text-dim">Enlaces compartibles</div>
                 </div>
               </div>
               {authStatus?.driveConnected ? (
-                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-400">
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-status-success">
                   <CheckCircle2 className="h-3 w-3" />
                   Conectado
                 </span>
               ) : (
-                <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[10px] text-soft">
+                <span className="rounded-full border border-line/[0.08] bg-line/[0.04] px-2 py-0.5 text-[10px] text-soft">
                   Sin conectar
                 </span>
               )}
@@ -238,7 +238,7 @@ export function SettingsView({ onRootChanged }: SettingsViewProps) {
         </div>
 
         {/* Instructions */}
-        <details className="rounded-lg border border-white/[0.08] bg-inset p-3 text-xs text-soft">
+        <details className="rounded-lg border border-line/[0.08] bg-inset p-3 text-xs text-soft">
           <summary className="cursor-pointer font-medium text-primary">
             <Info className="mx-1 inline h-3.5 w-3.5" />
             Cómo obtener client_secret.json
@@ -255,7 +255,7 @@ export function SettingsView({ onRootChanged }: SettingsViewProps) {
       {/* Caché de miniaturas */}
       <section className="workspace-panel flex flex-wrap items-center justify-between gap-4 p-5">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/[0.05] text-soft">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-line/[0.05] text-soft">
             <Database className="h-4 w-4" />
           </div>
           <div>

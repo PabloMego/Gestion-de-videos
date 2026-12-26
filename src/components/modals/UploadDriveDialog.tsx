@@ -81,7 +81,7 @@ export function UploadDriveDialog({
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <HardDriveUpload className="h-4 w-4 text-emerald-500" />
+            <HardDriveUpload className="h-4 w-4 text-status-success" />
             Subir a Google Drive
           </DialogTitle>
           <DialogDescription className="truncate">{fileName}</DialogDescription>
@@ -94,7 +94,7 @@ export function UploadDriveDialog({
             </p>
 
             {uploading && (
-              <div className="space-y-1.5 rounded-lg border border-white/[0.06] bg-inset p-3">
+              <div className="space-y-1.5 rounded-lg border border-line/[0.06] bg-inset p-3">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-soft">{statusText}</span>
                   <span className="font-mono text-foreground">{progress}%</span>
@@ -104,14 +104,14 @@ export function UploadDriveDialog({
             )}
 
             {errorMsg && (
-              <div className="rounded-lg border border-red-500/25 bg-red-500/10 p-3 text-xs text-red-300">
+              <div className="rounded-lg border border-red-500/25 bg-red-500/10 p-3 text-xs text-status-danger">
                 {errorMsg}
               </div>
             )}
           </div>
         ) : (
           <div className="space-y-3 rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3.5">
-            <div className="flex items-center gap-2 text-xs font-medium text-emerald-400">
+            <div className="flex items-center gap-2 text-xs font-medium text-status-success">
               <Check className="h-4 w-4" />
               Enlace compartible generado y copiado
             </div>
