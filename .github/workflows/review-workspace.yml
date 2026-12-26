@@ -20,4 +20,4 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run build
-      - run: node --test tests/production.test.cjs tests/reference-links.test.cjs tests/local-video.test.cjs tests/youtube-thumbnail.test.cjs
+      - run: node --test tests/production.test.cjs tests/reference-links.test.cjs tests/local-video.test.cjs tests/youtube-thumbnail.test.cjs tests/client-pack.test.cjs

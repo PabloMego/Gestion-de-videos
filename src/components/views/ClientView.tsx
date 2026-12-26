@@ -1,6 +1,6 @@
 import { ClientProfilePanel } from '@/components/ProductionPanels'
 import { MotionWorkspacePanel } from '@/components/MotionWorkspacePanel'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   CheckCircle2,
   Clock,
@@ -57,6 +57,7 @@ import { UploadDriveDialog } from '@/components/modals/UploadDriveDialog'
 import { UploadYouTubeDialog } from '@/components/modals/UploadYouTubeDialog'
 import { CompletedPublicationDialog } from '@/components/modals/CompletedPublicationDialog'
 import { formatBytes, mediaUrl, statusLabel, projectDisplayName } from '@/lib/utils'
+import { clickPackSlot, resizePack, syncPackApprovals, MAX_PACK_SIZE, type PackProgress } from '@/lib/packProgress'
 import type {
   ClientInfo,
   CompletedVideoInfo,
@@ -119,6 +120,9 @@ export function ClientView({
 
   // Client Pack state
   const [approvedPack, setApprovedPack] = useState(0)
+  const [savingPack, setSavingPack] = useState(false)
+  const [confirmRemovePack, setConfirmRemovePack] = useState(false)
+  const packSaveLock = useRef(false)
   const [pack, setPack] = useState<{ total: number; completed: number; paid?: boolean }>({
     total: 0,
     completed: 0,
@@ -331,15 +335,23 @@ export function ClientView({
   const notesDirty = notes !== savedNotes
   const mgDescDirty = mgDesc !== savedMgDesc
 
-  const updatePack = async (next: { total: number; completed: number; paid?: boolean }) => {
+  const updatePack = async (next: PackProgress) => {
+    if (packSaveLock.current) return false
+    packSaveLock.current = true
+    setSavingPack(true)
     try {
       const saved = await window.konoApi.saveClientPack(client.folderName, {
         ...next,
         paid: next.total > 0 && (next.paid ?? pack.paid ?? false),
       })
       setPack(saved)
+      return true
     } catch {
       toast.error('No se pudo actualizar el pack.')
+      return false
+    } finally {
+      packSaveLock.current = false
+      setSavingPack(false)
     }
   }
 
@@ -850,16 +862,17 @@ export function ClientView({
               {pack.total === 0 ? (
                 <div className="flex w-full flex-wrap items-center justify-between gap-2">
                   <span className="text-xs text-soft">
-                    {pendingProjects.length ? "Este cliente trabaja por vídeo." : "Cliente sin proyecto activo."} Añade un pack cuando lo contrate.
+                    {pendingProjects.length ? 'Este cliente trabaja por vídeo.' : 'Cliente sin proyecto activo.'} Añade un pack cuando lo contrate.
                   </span>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     {[3, 4, 5, 10].map((n) => (
                       <Button
                         key={n}
                         size="sm"
                         variant="secondary"
                         className="h-7 px-2.5 text-[11px]"
-                        onClick={() => updatePack({ total: n, completed: 0 })}
+                        disabled={savingPack || loading}
+                        onClick={() => updatePack({ total: n, completed: 0, paid: false })}
                       >
                         Pack de {n}
                       </Button>
@@ -867,74 +880,88 @@ export function ClientView({
                   </div>
                 </div>
               ) : (
-                <div className="flex w-full flex-wrap items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {Array.from({ length: pack.total }, (_, i) => i + 1).map((num) => {
-                        const done = num <= approvedPack
-                        return <span key={num} className={done ? 'flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/20 text-xs text-status-success' : 'flex h-6 w-6 items-center justify-center rounded-full bg-line/5 text-xs text-dim'}>{num}</span>
-                      })}
+                <>
+                  <div className="flex w-full flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Marcar vídeos entregados">
+                        {Array.from({ length: pack.total }, (_, i) => i + 1).map((num) => {
+                          const done = num <= pack.completed
+                          const next = clickPackSlot(pack, num)
+                          return (
+                            <button
+                              key={num}
+                              type="button"
+                              disabled={savingPack || loading}
+                              onClick={() => updatePack(next)}
+                              title={`Marcar ${next.completed} entregados`}
+                              aria-label={`Vídeo ${num}: ${done ? 'entregado' : 'pendiente'}. Marcar ${next.completed} entregados`}
+                              aria-pressed={done}
+                              className={`flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-semibold ring-1 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current disabled:cursor-not-allowed disabled:opacity-60 ${done ? 'bg-emerald-500/20 text-status-success ring-emerald-500/40 hover:bg-emerald-500/30' : 'bg-line/5 text-dim ring-line/10 hover:bg-line/10 hover:text-foreground'}`}
+                            >
+                              {num}
+                            </button>
+                          )
+                        })}
+                      </div>
+                      <span className="text-xs font-mono text-soft" aria-live="polite">
+                        {pack.completed} de {pack.total} entregados
+                      </span>
+                      <button
+                        type="button"
+                        disabled={savingPack || loading}
+                        onClick={() => updatePack({ ...pack, paid: !pack.paid })}
+                        className={pack.paid
+                          ? 'rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-status-success transition-colors hover:bg-emerald-500/25 disabled:opacity-60'
+                          : 'rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-status-warn transition-colors hover:bg-amber-500/20 disabled:opacity-60'}
+                      >
+                        {pack.paid ? 'Pack pagado' : 'Pack sin pagar'}
+                      </button>
                     </div>
-                    <span className="text-xs font-mono text-soft">
-                      {approvedPack} de {pack.total} aprobados
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => updatePack({ ...pack, paid: !pack.paid })}
-                      className={
-                        pack.paid
-                          ? 'rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-status-success transition-colors hover:bg-emerald-500/25'
-                          : 'rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-status-warn transition-colors hover:bg-amber-500/20'
-                      }
-                    >
-                      {pack.paid ? 'Pack pagado' : 'Pack sin pagar'}
-                    </button>
+                    <div className="flex items-center gap-1">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-xs"
+                        disabled={savingPack || loading || pack.total <= Math.max(1, pack.completed)}
+                        onClick={() => updatePack(resizePack(pack, pack.total - 1))}
+                        title={pack.total <= pack.completed ? 'No se pueden quitar vídeos ya entregados' : 'Reducir tamaño del pack'}
+                      >
+                        -1
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-xs"
+                        disabled={savingPack || loading || pack.total >= MAX_PACK_SIZE}
+                        onClick={() => updatePack(resizePack(pack, pack.total + 1))}
+                        title="Aumentar tamaño del pack"
+                      >
+                        +1
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-[11px] text-status-danger hover:text-status-danger"
+                        disabled={savingPack || loading}
+                        onClick={() => setConfirmRemovePack(true)}
+                      >
+                        Quitar
+                      </Button>
+                    </div>
                   </div>
-
-                  <div className="flex items-center gap-1">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-7 px-2 text-xs"
-                      onClick={() =>
-                        updatePack({ total: Math.max(1, pack.total - 1), completed: pack.completed })
-                      }
-                      title="Reducir tamaño del pack"
-                    >
-                      -1
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-7 px-2 text-xs"
-                      onClick={() => updatePack({ total: pack.total + 1, completed: pack.completed })}
-                      title="Aumentar tamaño del pack"
-                    >
-                      +1
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-7 px-2 text-[11px] text-status-danger hover:text-status-danger"
-                      onClick={() => updatePack({ total: 0, completed: 0 })}
-                    >
-                      Quitar
-                    </Button>
+                  <p className="text-xs text-soft">Pulsa un número para actualizar los entregados. Pulsa el último entregado para desmarcarlo. Se guarda al instante.</p>
+                  <div role="progressbar" aria-label="Vídeos entregados del pack" aria-valuemin={0} aria-valuemax={pack.total} aria-valuenow={pack.completed} className="h-1.5 overflow-hidden rounded-full bg-line/[0.07]">
+                    <div className="h-full rounded-full bg-emerald-400/80 transition-all" style={{ width: `${Math.min(100, pack.completed / pack.total * 100)}%` }} />
                   </div>
-                </div>
-              )}
-              {pack.total > 0 && <p className="text-xs text-soft">Marca los proyectos del pack y su aprobación en Producción.{pack.completed > 0 && ` Registro manual anterior: ${pack.completed} entregados (conservado, sin sumar automáticamente).`}</p>}
-              {pack.total > 0 && (
-                <div
-                  role="progressbar"
-                  aria-label="Vídeos entregados del pack"
-                  aria-valuemin={0}
-                  aria-valuemax={pack.total}
-                  aria-valuenow={Math.min(approvedPack, pack.total)}
-                  className="h-1.5 overflow-hidden rounded-full bg-line/[0.07]"
-                >
-                  <div className="h-full rounded-full bg-emerald-400/80 transition-all" style={{ width: `${Math.min(100, approvedPack / pack.total * 100)}%` }} />
-                </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line/[0.08] pt-3">
+                    <span className="text-xs text-dim">{approvedPack} proyectos vinculados aprobados. Registro independiente, sin duplicar entregas.</span>
+                    {approvedPack > pack.completed && approvedPack <= pack.total && (
+                      <Button size="sm" variant="secondary" className="h-7 px-2 text-[11px]" disabled={savingPack || loading} onClick={() => updatePack(syncPackApprovals(pack, approvedPack))}>
+                        Usar {approvedPack} aprobados
+                      </Button>
+                    )}
+                  </div>
+                </>
               )}
             </section>
             </div>
@@ -1172,6 +1199,18 @@ export function ClientView({
       )}
 
       {/* Confirmation Dialogs */}
+      <ConfirmDialog
+        open={confirmRemovePack}
+        onOpenChange={setConfirmRemovePack}
+        title="Quitar pack de vídeos"
+        description="Se reiniciará el registro de entregados y el estado de pago del pack. Los proyectos, vídeos y archivos no se eliminarán."
+        confirmLabel="Quitar pack"
+        destructive
+        loading={savingPack}
+        onConfirm={async () => {
+          if (await updatePack({ total: 0, completed: 0, paid: false })) setConfirmRemovePack(false)
+        }}
+      />
       <ConfirmDialog
         open={Boolean(confirmFinish)}
         onOpenChange={(o) => !o && setConfirmFinish(null)}
