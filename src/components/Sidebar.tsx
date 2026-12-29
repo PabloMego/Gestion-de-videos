@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   FolderOpen,
+  Library,
   LayoutDashboard,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
   Search,
   Settings,
-  Timer,
   Trash2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -23,7 +23,7 @@ import {
 import { cn } from '@/lib/utils'
 import type { ClientInfo } from '@/types/workspace'
 
-export type ActiveSection = 'home' | 'client' | 'pomodoro' | 'settings'
+export type ActiveSection = 'home' | 'client' | 'library' | 'settings'
 
 interface SidebarProps {
   clients: ClientInfo[]
@@ -31,13 +31,11 @@ interface SidebarProps {
   activeSection: ActiveSection
   onSelectHome: () => void
   onSelectClient: (folderName: string) => void
-  onSelectPomodoro: () => void
+  onSelectLibrary: () => void
   onSelectSettings: () => void
   onCreateClientClick: () => void
   onOpenClientFolder: (client: ClientInfo) => void
   onRequestDeleteClient: (client: ClientInfo) => void
-  pomodoroRunning: boolean
-  pomodoroTimeText: string
 }
 
 export function Sidebar({
@@ -46,13 +44,11 @@ export function Sidebar({
   activeSection,
   onSelectHome,
   onSelectClient,
-  onSelectPomodoro,
+  onSelectLibrary,
   onSelectSettings,
   onCreateClientClick,
   onOpenClientFolder,
   onRequestDeleteClient,
-  pomodoroRunning,
-  pomodoroTimeText,
 }: SidebarProps) {
   const [search, setSearch] = useState('')
   const [collapsed,setCollapsed] = useState(false)
@@ -96,25 +92,14 @@ export function Sidebar({
           {!collapsed && <span>Inicio</span>}
         </button>
 
-        <button
-          title="Pomodoro" aria-label="Pomodoro" onClick={onSelectPomodoro}
-          aria-current={activeSection === 'pomodoro' ? 'page' : undefined}
+        <button type="button" aria-label="Biblioteca de recursos" title="Biblioteca de recursos" onClick={onSelectLibrary}
+          aria-current={activeSection === 'library' ? 'page' : undefined}
           className={cn(
-            'flex h-10 w-full items-center justify-between rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-ring',
-            activeSection === 'pomodoro'
-              ? 'bg-primary/10 text-primary'
-              : 'text-soft hover:bg-line/[0.04] hover:text-foreground'
-          )}
-        >
-          <span className="flex items-center gap-2.5">
-            <Timer className="h-4 w-4" />
-            {!collapsed && <span>Pomodoro</span>}
-          </span>
-          {pomodoroRunning && !collapsed && (
-            <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-status-success">
-              {pomodoroTimeText}
-            </span>
-          )}
+            'flex h-10 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-ring',
+            activeSection === 'library' ? 'bg-primary/10 text-primary' : 'text-soft hover:bg-line/[0.04] hover:text-foreground'
+          )}>
+          <Library className="h-4 w-4 shrink-0" />
+          {!collapsed && <span>Recursos</span>}
         </button>
 
         <button

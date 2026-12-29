@@ -49,7 +49,7 @@ function loadClientSecret(): ClientSecretData {
   const secretPath = resolveClientSecretPath()
   if (!secretPath) {
     throw new Error(
-      'No se encontró el archivo client_secret.json. Configúralo en Ajustes > Integraciones de Google.'
+      'La subida desde Workspace requiere una configuración de Google activa.'
     )
   }
 
@@ -283,7 +283,7 @@ function formatGoogleError(err: unknown): string {
     return 'Se ha superado la cuota diaria de la API de Google. Inténtalo más tarde.'
   }
   if (anyErr.response?.status === 401 || reason === 'authError') {
-    return 'La sesión de Google ha caducado o fue revocada. Reconecta tu cuenta en Ajustes.'
+    return 'La sesión de Google ha caducado o fue revocada.'
   }
   if (anyErr.response?.status === 403) {
     return `Permisos insuficientes o API no habilitada en Google Cloud Console: ${apiMsg || anyErr.message}`

@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type {
   AppSettings,
   ClientInfo,
@@ -10,10 +10,14 @@ import type {
   CompletedVideoInfo,
   GlobalSummaryItem,
   GoogleAuthStatus,
-  PomodoroStats,
+  MaterialEntry,
+  MaterialImportProgress,
+  MaterialImportResult,
+  MaterialLocation,
   ProjectInfo,
   ProjectStatus,
   ReferenceFileInfo,
+  ReferenceLinkCategory,
   ReferenceLinkInfo,
   ReferenceLinkInput,
   UploadProgressEvent,
@@ -25,6 +29,16 @@ import type { ClientProfile, ProductionDetails, MotionRecord, MotionSpec } from 
 import type { getManual, reserveMotionVersion, previewMotionVersion } from './production'
 
 export interface KonoApi {
+  getMotionReferenceFolder: (location: Extract<MaterialLocation, { kind: 'motionReferences' }>) => Promise<string>
+  listMaterials: (location: MaterialLocation, parts: string[]) => Promise<MaterialEntry[]>
+  createLibraryFolder: (parts: string[], name: string) => Promise<void>
+  materialThumbnail: (location: MaterialLocation, parts: string[]) => Promise<{ thumbnail: string | null; duration?: number }>
+  openMaterial: (location: MaterialLocation, parts: string[], folder: boolean) => Promise<void>
+  importMaterial: (location: MaterialLocation, parts: string[], files: File[], id: string) => Promise<MaterialImportResult>
+  onMaterialImportProgress: (callback: (progress: MaterialImportProgress) => void) => () => void
+  dragMaterial: (location: MaterialLocation, parts: string[]) => void
+  onMaterialDragError: (callback: () => void) => () => void
+  trashMaterial: (location: MaterialLocation, parts: string[]) => Promise<void>
   listSourceVideos: (folder: string, project: string) => Promise<VideoFileInfo[]>
   getApprovedPackCount: (folder: string) => Promise<number>
   attachMotionReferences: (folder: string) => Promise<number>
@@ -73,6 +87,7 @@ export interface KonoApi {
   listReferences: (targetDir: string) => Promise<ReferenceFileInfo[]>
   listReferenceLinks: (targetDir: string) => Promise<ReferenceLinkInfo[]>
   addReferenceLink: (targetDir: string, input: ReferenceLinkInput) => Promise<ReferenceLinkInfo>
+  categorizeReferenceLink: (targetDir: string, id: string, category: ReferenceLinkCategory) => Promise<void>
   removeReferenceLink: (targetDir: string, id: string) => Promise<void>
   addReferences: (targetDir: string) => Promise<number>
   deleteReference: (filePath: string) => Promise<void>
@@ -122,9 +137,6 @@ export interface KonoApi {
   getThumbCacheStats: () => Promise<{ count: number; sizeBytes: number }>
   clearThumbCache: () => Promise<void>
 
-  // Pomodoro
-  getPomodoroStats: () => Promise<PomodoroStats>
-  savePomodoroStats: (stats: PomodoroStats) => Promise<PomodoroStats>
 
   // Google Auth & Uploads
   getGoogleAuthStatus: () => Promise<GoogleAuthStatus>
@@ -154,6 +166,27 @@ export interface KonoApi {
 }
 
 const api: KonoApi = {
+  getMotionReferenceFolder: (location) => ipcRenderer.invoke('materials:motionReferences', location),
+  listMaterials: (location, parts) => ipcRenderer.invoke('materials:list', location, parts),
+  createLibraryFolder: (parts, name) => ipcRenderer.invoke('materials:createLibraryFolder', parts, name),
+  materialThumbnail: (location, parts) => ipcRenderer.invoke('materials:thumbnail', location, parts),
+  openMaterial: (location, parts, folder) => ipcRenderer.invoke('materials:open', location, parts, folder),
+  importMaterial: (location, parts, files, id) => {
+    const paths = files.map(file => webUtils.getPathForFile(file)).filter(Boolean)
+    return ipcRenderer.invoke('materials:import', location, parts, paths, id)
+  },
+  onMaterialImportProgress: (callback) => {
+    const listener = (_event: Electron.IpcRendererEvent, progress: MaterialImportProgress) => callback(progress)
+    ipcRenderer.on('materials:progress', listener)
+    return () => ipcRenderer.removeListener('materials:progress', listener)
+  },
+  dragMaterial: (location, parts) => ipcRenderer.send('materials:drag', location, parts),
+  onMaterialDragError: (callback) => {
+    const listener = () => callback()
+    ipcRenderer.on('materials:dragError', listener)
+    return () => ipcRenderer.removeListener('materials:dragError', listener)
+  },
+  trashMaterial: (location, parts) => ipcRenderer.invoke('materials:trash', location, parts),
   listSourceVideos: (folder, project) => ipcRenderer.invoke('production:sources', folder, project),
   getApprovedPackCount: (folder) => ipcRenderer.invoke('production:packApproved', folder),
   attachMotionReferences: (folder) => ipcRenderer.invoke('motion:attach', folder),
@@ -194,6 +227,7 @@ const api: KonoApi = {
   listReferences: (targetDir) => ipcRenderer.invoke('references:list', targetDir),
   listReferenceLinks: (targetDir) => ipcRenderer.invoke('references:links:list', targetDir),
   addReferenceLink: (targetDir, input) => ipcRenderer.invoke('references:links:add', targetDir, input),
+  categorizeReferenceLink: (targetDir, id, category) => ipcRenderer.invoke('references:links:categorize', targetDir, id, category),
   removeReferenceLink: (targetDir, id) => ipcRenderer.invoke('references:links:remove', targetDir, id),
   addReferences: (targetDir) => ipcRenderer.invoke('references:add', targetDir),
   deleteReference: (filePath) => ipcRenderer.invoke('references:delete', filePath),
@@ -230,8 +264,6 @@ const api: KonoApi = {
   getThumbCacheStats: () => ipcRenderer.invoke('cache:stats'),
   clearThumbCache: () => ipcRenderer.invoke('cache:clear'),
 
-  getPomodoroStats: () => ipcRenderer.invoke('pomodoro:getStats'),
-  savePomodoroStats: (stats) => ipcRenderer.invoke('pomodoro:saveStats', stats),
 
   getGoogleAuthStatus: () => ipcRenderer.invoke('google:status'),
   connectGoogleService: (service) => ipcRenderer.invoke('google:connect', service),
