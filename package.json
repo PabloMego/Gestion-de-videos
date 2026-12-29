@@ -1,6 +1,6 @@
 {
   "name": "kono-workspace",
-  "version": "1.1.9",
+  "version": "1.1.12",
   "description": "Kono Workspace - Gestión profesional de clientes y proyectos de vídeo",
   "main": "dist-electron/main.js",
   "author": "Kono Workspace",
@@ -25,6 +25,12 @@
       "dist-electron/**/*",
       "package.json"
     ],
+    "extraResources": [
+      {
+        "from": "build/workspace-icon.png",
+        "to": "workspace-icon.png"
+      }
+    ],
     "asarUnpack": [
       "node_modules/ffmpeg-static/**/*",
       "node_modules/ffprobe-static/**/*",
@@ -44,6 +50,8 @@
     },
     "nsis": {
       "oneClick": false,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,

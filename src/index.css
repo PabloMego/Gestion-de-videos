@@ -4,13 +4,13 @@
 
 @layer base {
   :root {
-    --background: 37.1 100.0% 95.9%; /* #FFF7EA */
-    --foreground: 232.3 40.7% 33.7%; /* #333C79 */
-    --card: 40.0 100.0% 98.2%; /* #FFFCF6 */
+    --background: 43 37% 96%;
+    --foreground: 223 32% 19%;
+    --card: 44 48% 99%;
     --card-foreground: 232.3 40.7% 33.7%; /* #333C79 */
     --popover: 40.0 100.0% 98.2%; /* #FFFCF6 */
     --popover-foreground: 232.3 40.7% 33.7%; /* #333C79 */
-    --primary: 229.0 55.7% 46.1%; /* #344CB7 */
+    --primary: 219 56% 35%;
     --primary-foreground: 0.0 0.0% 100.0%; /* #FFFFFF */
     --secondary: 265.7 31.8% 91.4%; /* #E8E2F0 */
     --secondary-foreground: 232.3 40.7% 33.7%; /* #333C79 */
@@ -20,13 +20,13 @@
     --accent-foreground: 232.3 40.7% 33.7%; /* #333C79 */
     --destructive: 349.7 67.4% 42.2%; /* #B4233C */
     --destructive-foreground: 0.0 0.0% 100.0%; /* #FFFFFF */
-    --border: 258.0 13.5% 85.5%; /* #D8D5DF */
-    --input: 237.3 17.7% 75.7%; /* #B6B7CC */
-    --ring: 229.0 55.7% 46.1%; /* #344CB7 */
-    --canvas: 37.1 100.0% 95.9%; /* #FFF7EA */
-    --surface: 40.0 100.0% 98.2%; /* #FFFCF6 */
-    --raised: 265.7 31.8% 91.4%; /* #E8E2F0 */
-    --inset: 30.0 26.7% 94.1%; /* #F4F0EC */
+    --border: 222 14% 86%;
+    --input: 223 12% 74%;
+    --ring: 219 56% 35%;
+    --canvas: 43 37% 96%;
+    --surface: 44 48% 99%;
+    --raised: 215 41% 94%;
+    --inset: 42 24% 94%;
     --dim: 233.1 11.1% 45.9%; /* #686B82 */
     --soft: 227.7 19.4% 39.4%; /* #515978 */
     --line: 232.3 40.7% 33.7%; /* #333C79 */
@@ -36,38 +36,38 @@
     --status-info: 211.3 61.0% 38.2%; /* #265F9D */
     --status-violet: 262.8 33.6% 46.1%; /* #6C4E9D */
     --status-neutral: 227.7 19.4% 39.4%; /* #515978 */
-    --brand-blue: 204.9 73.6% 76.3%; /* #96CAEF */
-    --brand-lilac: 270.0 31.6% 77.6%; /* #C6B4D8 */
+    --brand-blue: 212 83% 80%;
+    --brand-lilac: 257 67% 84%;
     color-scheme: light;
     --radius: 0.75rem;
   }
 
   :root.dark {
-    --background: 232.3 32.6% 18.6%; /* #20243F */
-    --foreground: 37.1 100.0% 95.9%; /* #FFF7EA */
-    --card: 232.3 32.2% 23.7%; /* #292E50 */
+    --background: 218 27% 10%;
+    --foreground: 42 39% 95%;
+    --card: 218 23% 14%;
     --card-foreground: 37.1 100.0% 95.9%; /* #FFF7EA */
-    --popover: 232.3 32.2% 23.7%; /* #292E50 */
+    --popover: 218 23% 16%;
     --popover-foreground: 37.1 100.0% 95.9%; /* #FFF7EA */
-    --primary: 204.9 73.6% 76.3%; /* #96CAEF */
+    --primary: 209 82% 78%;
     --primary-foreground: 232.2 40.4% 22.4%; /* #222850 */
-    --secondary: 230.5 27.5% 31.4%; /* #3A4166 */
+    --secondary: 216 18% 21%;
     --secondary-foreground: 37.1 100.0% 95.9%; /* #FFF7EA */
-    --muted: 230.5 26.8% 27.8%; /* #343A5A */
+    --muted: 216 18% 19%;
     --muted-foreground: 230.8 21.3% 76.1%; /* #B5B9CF */
-    --accent: 230.9 25.8% 34.9%; /* #424970 */
+    --accent: 214 24% 23%;
     --accent-foreground: 37.1 100.0% 95.9%; /* #FFF7EA */
     --destructive: 350.9 76.7% 74.7%; /* #F08D9C */
     --destructive-foreground: 334.6 36.1% 14.1%; /* #311722 */
-    --border: 227.7 21.3% 35.9%; /* #48506F */
-    --input: 230.0 16.9% 48.6%; /* #676E91 */
-    --ring: 204.9 73.6% 76.3%; /* #96CAEF */
-    --canvas: 232.3 32.6% 18.6%; /* #20243F */
-    --surface: 232.3 32.2% 23.7%; /* #292E50 */
-    --raised: 230.5 26.8% 27.8%; /* #343A5A */
-    --inset: 232.7 30.8% 21.0%; /* #252946 */
-    --dim: 228.4 22.0% 72.4%; /* #A9AFC8 */
-    --soft: 232.2 29.9% 84.9%; /* #CDD0E4 */
+    --border: 218 16% 24%;
+    --input: 217 14% 32%;
+    --ring: 209 82% 78%;
+    --canvas: 218 27% 10%;
+    --surface: 218 23% 14%;
+    --raised: 217 20% 19%;
+    --inset: 219 25% 12%;
+    --dim: 215 12% 62%;
+    --soft: 215 15% 76%;
     --line: 37.1 100.0% 95.9%; /* #FFF7EA */
     --status-success: 141.2 59.4% 72.0%; /* #8DE2AB */
     --status-warn: 35.6 100.0% 80.2%; /* #FFD69A */
@@ -75,8 +75,8 @@
     --status-info: 204.9 73.6% 76.3%; /* #96CAEF */
     --status-violet: 270.0 31.6% 77.6%; /* #C6B4D8 */
     --status-neutral: 232.2 29.9% 84.9%; /* #CDD0E4 */
-    --brand-blue: 204.9 73.6% 76.3%; /* #96CAEF */
-    --brand-lilac: 270.0 31.6% 77.6%; /* #C6B4D8 */
+    --brand-blue: 212 83% 80%;
+    --brand-lilac: 257 67% 84%;
     color-scheme: dark;
     --radius: 0.75rem;
   }
@@ -106,11 +106,11 @@
   }
 
   .workspace-heading {
-    @apply font-display text-3xl font-semibold leading-tight tracking-[-0.035em] text-foreground lg:text-4xl;
+    @apply text-2xl font-semibold leading-tight tracking-[-0.04em] text-foreground lg:text-3xl;
   }
 
   .workspace-panel {
-    @apply rounded-2xl border border-border bg-surface shadow-sm;
+    @apply rounded-xl border border-border bg-surface;
   }
 }
 

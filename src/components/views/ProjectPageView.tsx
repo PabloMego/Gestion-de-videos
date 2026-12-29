@@ -1,13 +1,13 @@
 import { MotionWorkspacePanel } from '@/components/MotionWorkspacePanel'
 import { ProductionPanel } from '@/components/ProductionPanels'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
-  ExternalLink,
   Film,
   FolderOpen,
   HardDriveUpload,
   Image as ImageIcon,
+  Link2,
   ListTodo,
   MoreVertical,
   Sparkles,
@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
 import { ReferencesGrid } from '@/components/ReferencesGrid'
+import { MaterialBrowser } from '@/components/MaterialBrowser'
 import { VideoThumbnail } from '@/components/VideoThumbnail'
 import { VideoTaskBoard } from '@/components/VideoTaskBoard'
 import { ClientAvatar } from '@/components/ClientAvatar'
@@ -54,7 +55,7 @@ export function ProjectPageView({
   onBack,
   onChangeStatus,
 }: ProjectPageViewProps) {
-  type ProjectTab = 'produccion' | 'materiales' | 'tareas' | 'motions' | 'entrega' | 'publicacion'
+  type ProjectTab = 'produccion' | 'materiales' | 'referencias' | 'tareas' | 'motions' | 'entrega' | 'publicacion'
   const [tab, setTab] = useState<ProjectTab>('produccion')
   const [motionsVisited, setMotionsVisited] = useState(false)
   const [youtubeTitle, setYoutubeTitle] = useState(projectFolder)
@@ -62,6 +63,7 @@ export function ProjectPageView({
   const [thumbnailPath, setThumbnailPath] = useState<string | null>(null)
   const [savingMeta, setSavingMeta] = useState(false)
   const page = useRef<HTMLDivElement>(null)
+  const materialLocation = useMemo(() => ({ kind: 'project' as const, client: clientFolder, project: projectFolder }), [clientFolder, projectFolder])
 
   useEffect(() => {
     page.current?.closest('main')?.scrollTo({ top: 0 })
@@ -201,8 +203,8 @@ export function ProjectPageView({
   )
 
   return (
-    <div ref={page} className="workspace-page max-w-[1240px] space-y-6">
-      <header className="space-y-4">
+    <div ref={page} className="workspace-page max-w-[1320px] space-y-4">
+      <header className="space-y-1">
         <div className="flex items-center gap-2 text-xs text-soft">
           <Button size="sm" variant="ghost" onClick={onBack} className="h-7 px-2">
             <ArrowLeft className="h-3.5 w-3.5" />
@@ -212,50 +214,37 @@ export function ProjectPageView({
           <span>Proyecto de vídeo</span>
         </div>
 
-        <h1 className="workspace-heading break-words" title={projectPath}>{savedTitle !== projectFolder ? savedTitle : projectDisplayName(projectFolder,clientDisplayName)}</h1>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="secondary" onClick={() => window.konoApi.openInExplorer(projectPath)}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="workspace-heading min-w-0 break-words" title={projectPath}>{savedTitle !== projectFolder ? savedTitle : projectDisplayName(projectFolder,clientDisplayName)}</h1>
+          <Button size="sm" variant="outline" onClick={() => window.konoApi.openInExplorer(projectPath)}>
             <FolderOpen className="h-3.5 w-3.5" />
             Abrir carpeta
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => window.konoApi.openExternalUrl('https://drive.google.com/drive/my-drive')}
-          >
-            <ExternalLink className="h-3.5 w-3.5 text-status-success" />
-            Drive
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => window.konoApi.openExternalUrl('https://studio.youtube.com')}
-          >
-            <ExternalLink className="h-3.5 w-3.5 text-status-danger" />
-            YT Studio
           </Button>
         </div>
       </header>
 
-      <nav aria-label="Secciones del vídeo" className="sticky top-0 z-10 flex flex-wrap gap-1 rounded-xl border border-border bg-surface p-1.5 shadow-sm">
+      <nav aria-label="Secciones del vídeo" className="sticky top-0 z-10 flex flex-wrap gap-x-1 border-b border-border bg-canvas">
         {([
           { id: 'produccion', label: 'Producción', icon: ListTodo },
           { id: 'materiales', label: 'Materiales', icon: FolderOpen },
+          { id: 'referencias', label: 'Referencias y descargas', icon: Link2 },
           { id: 'tareas', label: 'Tareas', icon: ListTodo },
           { id: 'motions', label: 'Motions', icon: Sparkles },
           { id: 'entrega', label: 'Entrega', icon: CheckCircle2 },
           { id: 'publicacion', label: 'Publicación', icon: ImageIcon },
         ] as const).map(({ id, label, icon: Icon }) => (
-          <Button key={id} size="sm" variant={tab === id ? "default" : "ghost"} aria-pressed={tab === id} onClick={() => { page.current?.querySelectorAll("video").forEach(video => video.pause()); setTab(id); if (id === "motions") setMotionsVisited(true) }}>
+          <Button key={id} size="sm" variant="ghost" aria-pressed={tab === id}
+            className={'h-10 rounded-none border-b-2 px-3 ' + (tab === id ? 'border-primary text-primary' : 'border-transparent')}
+            onClick={() => { page.current?.querySelectorAll("video").forEach(video => video.pause()); setTab(id); if (id === "motions") setMotionsVisited(true) }}>
             <Icon className="h-4 w-4" />{label}
           </Button>
         ))}
       </nav>
 
-      <div className={tab === "produccion" || tab === "materiales" || tab === "entrega" ? "" : "hidden"}>
-        <ProductionPanel key={projectPath} folder={clientFolder} project={projectFolder} status={status} section={tab === "materiales" ? "materiales" : tab === "entrega" ? "entrega" : "produccion"} onArchive={() => onChangeStatus("Terminado")} />
+      <div className={tab === "produccion" || tab === "entrega" ? "" : "hidden"}>
+        <ProductionPanel key={projectPath} folder={clientFolder} project={projectFolder} status={status} section={tab === "entrega" ? "entrega" : "produccion"} onArchive={() => onChangeStatus("Terminado")} />
       </div>
-      {motionsVisited && <div className={tab === "motions" ? "" : "hidden"}><MotionWorkspacePanel key={projectPath} folder={clientFolder} name={clientDisplayName} projects={[projectFolder]} projectFilter={projectFolder} projectPath={projectPath} refreshToken={refreshToken}/></div>}
+      {motionsVisited && <div className={tab === "motions" ? "" : "hidden"}><MotionWorkspacePanel key={projectPath} folder={clientFolder} name={clientDisplayName} projects={[projectFolder]} projectFilter={projectFolder} refreshToken={refreshToken}/></div>}
       {/* Título, Miniatura y Preview de YouTube */}
       <section id="video-publicacion" className={tab === "publicacion" ? "workspace-panel grid grid-cols-1 items-start gap-5 p-4 sm:p-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:grid-rows-[auto_1fr]" : "hidden"}>
         <div className="min-w-0 space-y-4 rounded-xl border border-line/[0.07] bg-inset p-4">
@@ -446,9 +435,9 @@ export function ProjectPageView({
         )}
       </section>
 
-      {/* Referencias del Proyecto */}
-      <section id="video-referencias" className={tab === "materiales" ? "space-y-3" : "hidden"}>
-        <h2 className="text-sm font-semibold text-foreground">Referencias del proyecto</h2>
+      {tab === 'materiales' && <MaterialBrowser key={projectPath} location={materialLocation} refreshToken={refreshToken} />}
+
+      <section id="video-referencias" className={tab === "referencias" ? "space-y-3" : "hidden"}>
         <ReferencesGrid
           targetDir={projectPath}
           emptyMessage="No hay referencias para este proyecto"

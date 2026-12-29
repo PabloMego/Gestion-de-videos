@@ -108,3 +108,32 @@ test('motion reference area is isolated per client and retains saved YouTube tim
   links.removeReferenceLink(root,motion,saved.id)
   assert.deepEqual(links.listReferenceLinks(root,motion),[])
 })
+
+test('clasifica enlaces heredados al leerlos y conserva enlaces ambiguos y campos JSON', t => {
+  const {root, video} = fixture(t)
+  const dir = path.join(video, 'Referencias')
+  fs.mkdirSync(dir)
+  const file = path.join(dir, 'enlaces-kono.json')
+  const urls = ['https://youtu.be/9Qi8gtKJS2c?t=120', 'https://gofile.io/d/demo', 'https://drive.google.com/file/d/demo/view', 'https://example.test/entrega']
+  const original = JSON.stringify({ version: 1, preserved: true, links: urls.map((url, i) => ({
+    id: `00000000-0000-0000-0000-00000000000${i}`, url, createdAt: i, title: 'Título', note: 'Nota', extra: i,
+  })) })
+  fs.writeFileSync(file, original)
+  fs.writeFileSync(path.join(dir, 'Descarga.url'), '[InternetShortcut]\nURL=https://we.tl/t-demo')
+  const rows = links.listReferenceLinks(root, video)
+  assert.deepEqual(urls.map(url => rows.find(row => row.url === url).category), ['video', 'download', 'download', 'unclassified'])
+  assert.equal(rows.find(row => row.source === 'shortcut').category, 'download')
+  assert.equal(fs.readFileSync(file, 'utf8'), original)
+  const ambiguous = rows.find(row => row.category === 'unclassified')
+  links.categorizeReferenceLink(root, video, ambiguous.id, 'download')
+  const saved = JSON.parse(fs.readFileSync(file, 'utf8'))
+  assert.equal(saved.preserved, true)
+  assert.equal(saved.links.length, 4)
+  assert.equal(saved.links[3].extra, 3)
+  assert.equal(saved.links[3].category, 'download')
+  assert.equal(links.listReferenceLinks(root, video).find(row => row.id === ambiguous.id).category, 'download')
+  assert.throws(() => links.addReferenceLink(root, video, { url: 'https://gofile.io/d/other', category: 'video' }), /Enlaces de descarga/)
+  assert.throws(() => links.addReferenceLink(root, video, { url: 'https://youtu.be/another', category: 'download' }), /Referencias audiovisuales/)
+  const added = links.addReferenceLink(root, video, { url: 'https://example.test/otro', category: 'video' })
+  assert.equal(added.category, 'video')
+})

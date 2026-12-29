@@ -36,19 +36,23 @@ export function localVideoResponse(root: string, filePath: string, request: Requ
   if (!relative || relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) return new Response('Forbidden', { status: 403 })
   const stat = fs.statSync(canonicalFile)
   if (!stat.isFile()) return new Response('Not found', { status: 404 })
+  return streamLocalMedia(canonicalFile, stat.size, videoTypes[path.extname(filePath).toLowerCase()], request)
+}
+
+export function streamLocalMedia(file: string, size: number, contentType: string, request: Request): Response {
   if (!['GET','HEAD'].includes(request.method)) return new Response('Method not allowed', { status: 405 })
-  const headers = new Headers({ 'Content-Type': videoTypes[path.extname(filePath).toLowerCase()], 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' })
+  const headers = new Headers({ 'Content-Type': contentType, 'X-Content-Type-Options': 'nosniff', 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' })
   const range = request.headers.get('range')
-  const bytes = range ? parseByteRange(range, stat.size) : null
+  const bytes = range ? parseByteRange(range, size) : null
   if (range && !bytes) {
-    headers.set('Content-Range', 'bytes */' + stat.size)
+    headers.set('Content-Range', 'bytes */' + size)
     return new Response(null, { status: 416, headers })
   }
   if (bytes) {
-    headers.set('Content-Range', 'bytes ' + bytes.start + '-' + bytes.end + '/' + stat.size)
+    headers.set('Content-Range', 'bytes ' + bytes.start + '-' + bytes.end + '/' + size)
     headers.set('Content-Length', String(bytes.end - bytes.start + 1))
-  } else headers.set('Content-Length', String(stat.size))
-  if (request.method === 'HEAD' || stat.size === 0) return new Response(null, { status: bytes ? 206 : 200, headers })
-  const stream = fs.createReadStream(canonicalFile, bytes ?? {})
+  } else headers.set('Content-Length', String(size))
+  if (request.method === 'HEAD' || size === 0) return new Response(null, { status: bytes ? 206 : 200, headers })
+  const stream = fs.createReadStream(file, bytes ?? {})
   return new Response(Readable.toWeb(stream) as unknown as BodyInit, { status: bytes ? 206 : 200, headers })
 }

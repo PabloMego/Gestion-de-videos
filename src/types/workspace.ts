@@ -75,9 +75,6 @@ export interface GlobalSummaryItem {
 export interface AppSettings {
   clientsRootPath: string
   googleClientSecretPath: string
-  pomodoroWorkMin: number
-  pomodoroShortBreakMin: number
-  pomodoroLongBreakMin: number
 }
 
 export interface GoogleAuthStatus {
@@ -85,12 +82,6 @@ export interface GoogleAuthStatus {
   credentialsPath: string | null
   youtubeConnected: boolean
   driveConnected: boolean
-}
-
-export interface PomodoroStats {
-  pomodorosCompleted: number
-  shortBreaksCompleted: number
-  longBreaksCompleted: number
 }
 
 export interface UploadProgressEvent {

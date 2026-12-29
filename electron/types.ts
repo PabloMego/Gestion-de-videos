@@ -71,10 +71,41 @@ export type VideoTaskChange =
   | { type: 'move'; id: string; status: VideoTaskStatus }
   | { type: 'remove'; id: string }
 
+export type ReferenceLinkCategory = 'video' | 'download' | 'unclassified'
+
 export interface ReferenceLinkInput {
   url: string
   title?: string
   note?: string
+  category?: Exclude<ReferenceLinkCategory, 'unclassified'>
+}
+
+export interface MaterialEntry {
+  name: string
+  kind: 'folder' | 'image' | 'video' | 'audio' | 'file'
+  size: number
+  preview: boolean
+  canOpen: boolean
+  modifiedAt?: number
+}
+
+export type MaterialLocation =
+  | { kind: 'project'; client: string; project: string }
+  | { kind: 'motionReferences'; client: string; scope: 'Videos' | 'Motions'; name: string }
+  | { kind: 'motionRenders'; client: string; motion: string; version: string }
+  | { kind: 'library' }
+
+export interface MaterialImportProgress {
+  id: string
+  name: string
+  bytes: number
+  size: number
+}
+
+export interface MaterialImportResult {
+  copied: number
+  duplicates: string[]
+  failed: string[]
 }
 
 export interface ReferenceLinkInfo {
@@ -84,6 +115,7 @@ export interface ReferenceLinkInfo {
   note: string
   createdAt: number
   source: 'metadata' | 'shortcut'
+  category: ReferenceLinkCategory
 }
 
 export interface ReferenceFileInfo {
@@ -110,9 +142,6 @@ export interface GlobalSummaryItem {
 export interface AppSettings {
   clientsRootPath: string
   googleClientSecretPath: string
-  pomodoroWorkMin: number
-  pomodoroShortBreakMin: number
-  pomodoroLongBreakMin: number
 }
 
 export interface GoogleAuthStatus {
@@ -120,12 +149,6 @@ export interface GoogleAuthStatus {
   credentialsPath: string | null
   youtubeConnected: boolean
   driveConnected: boolean
-}
-
-export interface PomodoroStats {
-  pomodorosCompleted: number
-  shortBreaksCompleted: number
-  longBreaksCompleted: number
 }
 
 export interface UploadProgressEvent {

@@ -5,17 +5,30 @@ import { TitleBar } from '@/components/TitleBar'
 import { Sidebar, type ActiveSection } from '@/components/Sidebar'
 import { HomeView } from '@/components/views/HomeView'
 import { ClientView } from '@/components/views/ClientView'
-import { PomodoroView } from '@/components/views/PomodoroView'
 import { SettingsView } from '@/components/views/SettingsView'
+import { MaterialBrowser } from '@/components/MaterialBrowser'
 import { CreateClientDialog } from '@/components/modals/CreateClientDialog'
 import { ProjectContentDialog } from '@/components/modals/ProjectContentDialog'
 import { ReferencesDialog } from '@/components/modals/ReferencesDialog'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
-import { usePomodoro } from '@/hooks/usePomodoro'
 import type { ClientInfo, GlobalSummaryItem } from '@/types/workspace'
 import type { ClientSetup } from '../electron/types'
 
+const libraryLocation = { kind: 'library' } as const
+
 export default function App() {
+  useEffect(() => window.konoApi.onMaterialDragError(() => toast.error('No se pudo iniciar el arrastre. Comprueba que el archivo siga en la carpeta.')), [])
+  useEffect(() => {
+    const preventFileNavigation = (event: DragEvent) => {
+      if (event.dataTransfer?.types.includes('Files')) event.preventDefault()
+    }
+    window.addEventListener('dragover', preventFileNavigation)
+    window.addEventListener('drop', preventFileNavigation)
+    return () => {
+      window.removeEventListener('dragover', preventFileNavigation)
+      window.removeEventListener('drop', preventFileNavigation)
+    }
+  }, [])
   const [darkMode, setDarkMode] = useState(() => {
     try { return localStorage.getItem('kono.theme') === 'dark' } catch { return false }
   })
@@ -42,7 +55,6 @@ export default function App() {
   const [homeContentModal, setHomeContentModal] = useState<GlobalSummaryItem | null>(null)
   const [homeRefsModal, setHomeRefsModal] = useState<GlobalSummaryItem | null>(null)
 
-  const pomodoro = usePomodoro()
 
   const loadWorkspace = useCallback(async () => {
     try {
@@ -117,13 +129,14 @@ export default function App() {
             loadWorkspace()
           }}
           onSelectClient={handleSelectClient}
-          onSelectPomodoro={() => setSection('pomodoro')}
+          onSelectLibrary={() => {
+            setSection('library')
+            setSelectedClientFolder(null)
+          }}
           onSelectSettings={() => setSection('settings')}
           onCreateClientClick={() => setCreateClientOpen(true)}
           onOpenClientFolder={(c) => window.konoApi.openInExplorer(c.path)}
           onRequestDeleteClient={(c) => setClientToDelete(c)}
-          pomodoroRunning={pomodoro.isRunning}
-          pomodoroTimeText={pomodoro.formattedTime}
         />
 
         <main ref={mainContent} className="relative min-w-0 flex-1 overflow-y-auto bg-canvas">
@@ -177,29 +190,6 @@ export default function App() {
               </motion.div>
             )}
 
-            {section === 'pomodoro' && (
-              <motion.div
-                key="pomodoro"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.14 }}
-              >
-                <PomodoroView
-                  mode={pomodoro.mode}
-                  formattedTime={pomodoro.formattedTime}
-                  progressPercent={pomodoro.progressPercent}
-                  isRunning={pomodoro.isRunning}
-                  stats={pomodoro.stats}
-                  onStart={pomodoro.start}
-                  onPause={pomodoro.pause}
-                  onReset={pomodoro.reset}
-                  onChangeMode={pomodoro.changeMode}
-                  onResetStats={pomodoro.resetStats}
-                />
-              </motion.div>
-            )}
-
             {section === 'settings' && (
               <motion.div
                 key="settings"
@@ -215,6 +205,13 @@ export default function App() {
                     setRefreshToken((t) => t + 1)
                   }}
                 />
+              </motion.div>
+            )}
+            {section === 'library' && (
+              <motion.div key="library" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                transition={{ duration: 0.14 }} className="workspace-page max-w-[1320px] space-y-4">
+                <h1 className="workspace-heading">Biblioteca de recursos</h1>
+                <MaterialBrowser location={libraryLocation} refreshToken={refreshToken} />
               </motion.div>
             )}
           </AnimatePresence>

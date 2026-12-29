@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, net, protocol, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeImage, net, protocol, shell } from 'electron'
 import path from 'path'
 import fs from 'fs'
 import { pathToFileURL } from 'url'
@@ -8,9 +8,7 @@ import { refreshClientAvatar } from './clientAvatar'
 import {
   getAppSettings,
   getDb,
-  getPomodoroStats,
   saveAppSettings,
-  savePomodoroStats,
 } from './db'
 import { clearThumbCache, getThumbCacheStats, getVideoThumbnail, probeVideo } from './ffmpeg'
 import {
@@ -55,10 +53,12 @@ import {
   setProjectStatus,
 } from './workspaceFs'
 import { isLocalVideo, localVideoResponse } from './localVideo'
-import { listReferenceLinks, addReferenceLink, removeReferenceLink, referenceDirectory } from './referenceLinks'
+import { createLibraryFolder, isMaterialVideo, listMaterials, materialOpenPath, materialResponse, resolveMaterial } from './materials'
+import { importMaterials } from './materialImport'
+import { listReferenceLinks, addReferenceLink, categorizeReferenceLink, removeReferenceLink, referenceDirectory } from './referenceLinks'
 import { existingChild, getProfile, saveProfile, setProfileAvatar, getProduction, saveProduction, getManual, saveManual, listMotions, createMotion, updateMotion, reserveMotionVersion, previewMotionVersion, readMotionVersionPrompt, attachMotionReferences } from './production'
-import type { ClientProfile, ProductionDetails, MotionRecord, MotionSpec, ReferenceLinkInput } from './types'
-import type { AppSettings, ClientLinks, ClientSetup, PomodoroStats, ProjectStatus, VideoTaskChange } from './types'
+import type { ClientProfile, MaterialLocation, ProductionDetails, MotionRecord, MotionSpec, ReferenceLinkCategory, ReferenceLinkInput } from './types'
+import type { AppSettings, ClientLinks, ClientSetup, ProjectStatus, VideoTaskChange } from './types'
 
 let mainWindow: BrowserWindow | null = null
 let watcher: FSWatcher | null = null
@@ -136,9 +136,8 @@ function pauseWatcherWhile<T>(fn: () => Promise<T> | T): Promise<T> {
 
 function getIconPath(): string | undefined {
   const candidates = [
-    path.join(process.cwd(), 'build', 'icon.ico'),
-    path.join(app.getAppPath(), 'build', 'icon.ico'),
-    path.join(__dirname, '..', 'build', 'icon.ico'),
+    path.join(process.resourcesPath, 'workspace-icon.png'),
+    path.join(app.getAppPath(), 'build', 'workspace-icon.png'),
   ]
   for (const c of candidates) {
     if (fs.existsSync(c)) return c
@@ -166,6 +165,7 @@ function createWindow(): void {
   })
 
   const isDev = !app.isPackaged && process.env.VITE_DEV_SERVER_URL !== 'false'
+  if (isPreview) mainWindow.on('page-title-updated', (event) => event.preventDefault())
   if (isDev && process.env.NODE_ENV !== 'production') {
     mainWindow.loadURL('http://localhost:5173')
   } else {
@@ -230,6 +230,8 @@ function registerIpcHandlers(): void {
   // References
   ipcMain.handle('references:links:list', (_e, targetDir: string) => listReferenceLinks(getClientsRoot(), targetDir))
   ipcMain.handle('references:links:add', (_e, targetDir: string, input: ReferenceLinkInput) => addReferenceLink(getClientsRoot(), targetDir, input))
+  ipcMain.handle('references:links:categorize', (_e, targetDir: string, id: string, category: ReferenceLinkCategory) =>
+    categorizeReferenceLink(getClientsRoot(), targetDir, id, category))
   ipcMain.handle('references:links:remove', (_e, targetDir: string, id: string) => removeReferenceLink(getClientsRoot(), targetDir, id))
   ipcMain.handle('references:list', (_e, targetDir: string) => listReferences(targetDir))
   ipcMain.handle('references:add', async (_e, targetDir: string) => {
@@ -374,6 +376,50 @@ function registerIpcHandlers(): void {
     saveClientPack(clientFolder, pack)
   )
 
+  ipcMain.handle('materials:motionReferences', (_event, location: MaterialLocation) => {
+    if (location?.kind !== 'motionReferences') throw new Error('Ámbito de referencias no válido.')
+    return resolveMaterial(getClientsRoot(), location, []).file
+  })
+  ipcMain.handle('materials:list', (_e, location: MaterialLocation, parts: string[]) =>
+    listMaterials(getClientsRoot(), location, parts))
+  ipcMain.handle('materials:createLibraryFolder', (_e, parts: string[], name: string) =>
+    createLibraryFolder(getClientsRoot(), parts, name))
+  ipcMain.handle('materials:thumbnail', async (_e, location: MaterialLocation, parts: string[]) => {
+    const { file, stat } = resolveMaterial(getClientsRoot(), location, parts)
+    if (!stat.isFile() || !isMaterialVideo(file)) return { thumbnail: null }
+    const [thumbnail, info] = await Promise.all([getVideoThumbnail(file), probeVideo(file)])
+    return { thumbnail, duration: info.durationSeconds }
+  })
+  ipcMain.handle('materials:open', async (_e, location: MaterialLocation, parts: string[], folder: boolean) => {
+    const target = materialOpenPath(getClientsRoot(), location, parts, folder === true)
+    const error = await shell.openPath(target)
+    if (error) throw new Error(error)
+  })
+  ipcMain.handle('materials:trash', async (_e, location: MaterialLocation, parts: string[]) => {
+    if (location?.kind === 'motionRenders') throw new Error('La galería de renders es de solo lectura.')
+    const { file, stat } = resolveMaterial(getClientsRoot(), location, parts)
+    if (!stat.isFile()) throw new Error('Selecciona un archivo para enviarlo a la papelera.')
+    await shell.trashItem(file)
+  })
+  ipcMain.handle('materials:import', (event, location: MaterialLocation, parts: string[], files: string[], id: string) =>
+    importMaterials(getClientsRoot(), location, parts, files, id, progress => {
+      if (!event.sender.isDestroyed()) event.sender.send('materials:progress', progress)
+    }))
+  ipcMain.on('materials:drag', (event, location: MaterialLocation, parts: string[]) => {
+    try {
+      const { file, stat } = resolveMaterial(getClientsRoot(), location, parts)
+      if (!stat.isFile()) throw new Error('Elige un archivo para arrastrarlo.')
+      const iconPath = getIconPath()
+      const icon = iconPath && nativeImage.createFromPath(iconPath).resize({ width: 32, height: 32 })
+      if (!icon || icon.isEmpty()) throw new Error('No se pudo preparar el arrastre.')
+      // Start while the mouse is still held. Windows receives a native file
+      // list and Electron offers copy/link effects, preserving the original.
+      event.sender.startDrag({ file, files: [file], icon })
+    } catch {
+      if (!event.sender.isDestroyed()) event.sender.send('materials:dragError')
+    }
+  })
+
   // Shell & OS
   ipcMain.handle('shell:openExplorer', async (_e, targetPath: string) => {
     if (fs.existsSync(targetPath)) {
@@ -439,9 +485,6 @@ function registerIpcHandlers(): void {
   ipcMain.handle('cache:stats', () => getThumbCacheStats())
   ipcMain.handle('cache:clear', () => clearThumbCache())
 
-  // Pomodoro
-  ipcMain.handle('pomodoro:getStats', () => getPomodoroStats())
-  ipcMain.handle('pomodoro:saveStats', (_e, stats: PomodoroStats) => savePomodoroStats(stats))
 
   // Google Auth & Uploads
   ipcMain.handle('google:status', () => getGoogleAuthStatus())
@@ -516,8 +559,8 @@ function registerIpcHandlers(): void {
   ipcMain.handle('window:close', () => mainWindow?.close())
 }
 
-// A disposable development profile keeps previews away from installed user data.
-const isPreview = !app.isPackaged && process.env.KONO_WORKSPACE_PREVIEW === '1'
+// A disposable profile keeps previews of both builds away from installed user data.
+const isPreview = process.env.KONO_WORKSPACE_PREVIEW === '1'
 if (isPreview) {
   app.setName('Kono Workspace Preview')
   app.setAppUserModelId('com.kono.workspace.preview')
@@ -543,6 +586,7 @@ if (!gotSingleInstanceLock) {
     protocol.handle('kono-media', (request) => {
       try {
         const url = new URL(request.url)
+        if (url.hostname === 'material') return materialResponse(getClientsRoot(), request)
         const filePath = url.searchParams.get('path')
         if (!filePath || !fs.existsSync(filePath)) {
           return new Response('Not found', { status: 404 })
@@ -557,11 +601,13 @@ if (!gotSingleInstanceLock) {
     registerIpcHandlers()
     createWindow()
     startWorkspaceWatcher()
-    startAppUpdates((version) => {
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('updates:downloaded', version)
-      }
-    })
+    if (!isPreview) {
+      startAppUpdates((version) => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('updates:downloaded', version)
+        }
+      })
+    }
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) {

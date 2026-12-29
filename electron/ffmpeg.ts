@@ -93,7 +93,7 @@ export async function getVideoThumbnail(videoPath: string): Promise<string | nul
         const runExtract = (timePos: string, onFail?: () => void) => {
           execFile(
             ffmpegBin,
-            ['-y', '-ss', timePos, '-i', videoPath, '-vframes', '1', '-q:v', '3', '-vf', 'scale=480:-2', outPath],
+            ['-nostdin', '-y', '-ss', timePos, '-protocol_whitelist', 'file', '-i', videoPath, '-vframes', '1', '-q:v', '3', '-vf', 'scale=480:-2', outPath],
             { windowsHide: true, timeout: 15000 },
             (err) => {
               if (!err && fs.existsSync(outPath)) {
@@ -149,6 +149,8 @@ export async function probeVideo(videoPath: string): Promise<VideoProbeInfo> {
           [
             '-v',
             'error',
+            '-protocol_whitelist',
+            'file',
             '-select_streams',
             'v:0',
             '-show_entries',

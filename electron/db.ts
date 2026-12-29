@@ -2,7 +2,7 @@ import Database from 'better-sqlite3'
 import { app } from 'electron'
 import path from 'path'
 import fs from 'fs'
-import type { AppSettings, PomodoroStats, ProjectStatus } from './types'
+import type { AppSettings, ProjectStatus } from './types'
 
 let db: Database.Database | null = null
 
@@ -40,16 +40,6 @@ export function getDb(): Database.Database {
       updated_at INTEGER NOT NULL
     );
 
-    CREATE TABLE IF NOT EXISTS pomodoro_stats (
-      id INTEGER PRIMARY KEY CHECK (id = 1),
-      pomodoros_completed INTEGER NOT NULL DEFAULT 0,
-      short_breaks_completed INTEGER NOT NULL DEFAULT 0,
-      long_breaks_completed INTEGER NOT NULL DEFAULT 0
-    );
-
-    INSERT OR IGNORE INTO pomodoro_stats (id, pomodoros_completed, short_breaks_completed, long_breaks_completed)
-    VALUES (1, 0, 0, 0);
-
     CREATE TABLE IF NOT EXISTS upload_history (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       platform TEXT NOT NULL,
@@ -74,7 +64,7 @@ export function setSetting(key: string, value: string): void {
 }
 
 export function getDefaultClientsRoot(): string {
-  if (!app.isPackaged && process.env.KONO_WORKSPACE_PREVIEW === '1') return path.join(app.getPath('userData'), 'Clientes')
+  if (process.env.KONO_WORKSPACE_PREVIEW === '1') return path.join(app.getPath('userData'), 'Clientes')
   // Default to ./Clientes in the app's working directory or Documents/Clientes
   const localClientes = path.join(process.cwd(), 'Clientes')
   if (fs.existsSync(localClientes)) {
@@ -88,9 +78,6 @@ export function getAppSettings(): AppSettings {
   return {
     clientsRootPath: getSetting('clientsRootPath') || getDefaultClientsRoot(),
     googleClientSecretPath: getSetting('googleClientSecretPath') || '',
-    pomodoroWorkMin: Number(getSetting('pomodoroWorkMin') || 25),
-    pomodoroShortBreakMin: Number(getSetting('pomodoroShortBreakMin') || 5),
-    pomodoroLongBreakMin: Number(getSetting('pomodoroLongBreakMin') || 15),
   }
 }
 
@@ -100,15 +87,6 @@ export function saveAppSettings(partial: Partial<AppSettings>): AppSettings {
   }
   if (partial.googleClientSecretPath !== undefined) {
     setSetting('googleClientSecretPath', partial.googleClientSecretPath)
-  }
-  if (partial.pomodoroWorkMin !== undefined) {
-    setSetting('pomodoroWorkMin', String(partial.pomodoroWorkMin))
-  }
-  if (partial.pomodoroShortBreakMin !== undefined) {
-    setSetting('pomodoroShortBreakMin', String(partial.pomodoroShortBreakMin))
-  }
-  if (partial.pomodoroLongBreakMin !== undefined) {
-    setSetting('pomodoroLongBreakMin', String(partial.pomodoroLongBreakMin))
   }
   return getAppSettings()
 }
@@ -167,32 +145,6 @@ export function upsertProjectRecord(
 export function deleteProjectRecord(clientFolder: string, folderName: string): void {
   const id = `${clientFolder}/${folderName}`
   getDb().prepare('DELETE FROM projects WHERE id = ?').run(id)
-}
-
-export function getPomodoroStats(): PomodoroStats {
-  const row = getDb()
-    .prepare('SELECT pomodoros_completed, short_breaks_completed, long_breaks_completed FROM pomodoro_stats WHERE id = 1')
-    .get() as {
-    pomodoros_completed: number
-    short_breaks_completed: number
-    long_breaks_completed: number
-  }
-  return {
-    pomodorosCompleted: row.pomodoros_completed,
-    shortBreaksCompleted: row.short_breaks_completed,
-    longBreaksCompleted: row.long_breaks_completed,
-  }
-}
-
-export function savePomodoroStats(stats: PomodoroStats): PomodoroStats {
-  getDb()
-    .prepare(
-      `UPDATE pomodoro_stats
-       SET pomodoros_completed = ?, short_breaks_completed = ?, long_breaks_completed = ?
-       WHERE id = 1`
-    )
-    .run(stats.pomodorosCompleted, stats.shortBreaksCompleted, stats.longBreaksCompleted)
-  return getPomodoroStats()
 }
 
 export function addUploadHistory(platform: 'youtube' | 'drive', fileName: string, url: string): void {

@@ -1,11 +1,12 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
-import type { ReferenceLinkInfo, ReferenceLinkInput } from './types'
+import type { ReferenceLinkCategory, ReferenceLinkInfo, ReferenceLinkInput } from './types'
+import { inferReferenceLinkCategory } from './referenceLinkCategory'
 
 const STORE_NAME = 'enlaces-kono.json'
 const LIMIT = 2_000_000
-type Saved = Omit<ReferenceLinkInfo, 'source'>
+type Saved = Omit<ReferenceLinkInfo, 'source' | 'category'> & { category?: ReferenceLinkInput['category'] }
 type Store = { version: 1; links: Saved[] }
 
 function statMaybe(file: string): fs.Stats | undefined {
@@ -25,7 +26,10 @@ export function referenceDirectory(root: string, target: string, create = false)
   const relative = path.relative(base, path.resolve(target))
   const parts = relative.split(path.sep)
   const normal = (part: string) => part.toLowerCase()
-  const valid = parts.length === 1 ||
+  const motionScope = parts.length === 5 && normal(parts[1]) === 'motion graphics' &&
+    normal(parts[2]) === 'referencias motion' && ['videos', 'motions'].includes(normal(parts[3])) &&
+    !parts[4].startsWith('.')
+  const valid = motionScope || parts.length === 1 ||
     (parts.length === 2 && normal(parts[1]) === 'motion graphics') ||
     (parts.length === 3 && ['videos','hechos'].includes(normal(parts[1])) && !parts[2].startsWith('.')) ||
     (parts.length === 4 && normal(parts[1]) === 'hechos' && normal(parts[2]) === '.proyectos_archivados' && !parts[3].startsWith('.'))
@@ -38,7 +42,7 @@ export function referenceDirectory(root: string, target: string, create = false)
     const stat = statMaybe(dir)
     if (!stat?.isDirectory() || stat.isSymbolicLink()) throw new Error('La carpeta no existe o es un enlace simbólico.')
   }
-  const refs = path.join(dir, 'Referencias')
+  const refs = motionScope ? dir : path.join(dir, 'Referencias')
   let stat = statMaybe(refs)
   if (!stat && create) {
     fs.mkdirSync(refs)
@@ -98,9 +102,9 @@ function readStore(dir: string): Store {
     const url = normalizeReferenceUrl(row.url)
     if (ids.has(row.id) || urls.has(url)) throw new Error('Metadatos de referencia duplicados.')
     ids.add(row.id); urls.add(url)
-    return { id: row.id, url, title: cleanText(row.title, 240), note: cleanText(row.note, 4000), createdAt: row.createdAt }
+    return { ...row, url, title: cleanText(row.title, 240), note: cleanText(row.note, 4000) }
   })
-  return { version: 1, links }
+  return { ...parsed, links }
 }
 
 function writeStore(dir: string, data: Store): void {
@@ -139,16 +143,30 @@ function shortcuts(dir: string): ReferenceLinkInfo[] {
         if (inSection && /^\s*url\s*=/i.test(line)) { raw = line.slice(line.indexOf('=') + 1); break }
       }
       const url = normalizeReferenceUrl(raw)
-      links.push({ id: 'shortcut:' + entry.name, url, title: path.basename(entry.name, path.extname(entry.name)), note: '', createdAt: stat.mtimeMs, source: 'shortcut' })
+      links.push({ id: 'shortcut:' + entry.name, url, title: path.basename(entry.name, path.extname(entry.name)), note: '', createdAt: stat.mtimeMs, source: 'shortcut', category: inferReferenceLinkCategory(url) })
     } catch { /* Invalid, unsafe or non-HTTPS shortcuts are ignored without touching them. */ }
   }
   return links
 }
 
+function linkInfo(row: Saved): ReferenceLinkInfo {
+  const inferred = inferReferenceLinkCategory(row.url)
+  const manual = row.category === 'download' || row.category === 'video' ? row.category : 'unclassified'
+  return { ...row, source: 'metadata', category: inferred === 'unclassified' ? manual : inferred }
+}
+
+function checkCategory(url: string, category: unknown): asserts category is ReferenceLinkInput['category'] {
+  if (category === undefined) return
+  if (category !== 'video' && category !== 'download') throw new Error('Selecciona una categoría de enlace válida.')
+  const inferred = inferReferenceLinkCategory(url)
+  if (inferred === 'download' && category === 'video') throw new Error('Guarda este enlace en Enlaces de descarga.')
+  if (inferred === 'video' && category === 'download') throw new Error('Guarda este enlace en Referencias audiovisuales.')
+}
+
 export function listReferenceLinks(root: string, target: string): ReferenceLinkInfo[] {
   const dir = referenceDirectory(root, target)
   if (!dir) return []
-  const stored: ReferenceLinkInfo[] = readStore(dir).links.map(row => ({ ...row, source: 'metadata' }))
+  const stored = readStore(dir).links.map(linkInfo)
   const seen = new Set(stored.map(row => row.url))
   for (const shortcut of shortcuts(dir)) {
     if (!seen.has(shortcut.url)) { stored.push(shortcut); seen.add(shortcut.url) }
@@ -160,13 +178,27 @@ export function addReferenceLink(root: string, target: string, input: ReferenceL
   const url = normalizeReferenceUrl(input?.url)
   const title = cleanText(input?.title ?? '', 240)
   const note = cleanText(input?.note ?? '', 4000)
+  const category = input?.category
+  checkCategory(url, category)
   const dir = referenceDirectory(root, target, true)!
   const data = readStore(dir)
   if (data.links.some(row => row.url === url) || shortcuts(dir).some(row => row.url === url)) throw new Error('Este enlace ya está guardado en las referencias.')
-  const entry: Saved = { id: randomUUID(), url, title, note, createdAt: Date.now() }
+  const entry: Saved = { id: randomUUID(), url, title, note, createdAt: Date.now(), category }
   data.links.push(entry)
   writeStore(dir, data)
-  return { ...entry, source: 'metadata' }
+  return linkInfo(entry)
+}
+
+export function categorizeReferenceLink(root: string, target: string, id: string, category: ReferenceLinkCategory): void {
+  const dir = referenceDirectory(root, target)
+  if (!dir) throw new Error('Enlace no encontrado.')
+  const data = readStore(dir)
+  const row = data.links.find(link => link.id === id)
+  if (!row) throw new Error('El enlace no se puede clasificar desde Workspace.')
+  if (category === 'unclassified') throw new Error('Selecciona una categoría de enlace válida.')
+  checkCategory(row.url, category)
+  row.category = category
+  writeStore(dir, data)
 }
 
 export function removeReferenceLink(root: string, target: string, id: string): void {
