@@ -1,4 +1,5 @@
 import { MotionWorkspacePanel } from '@/components/MotionWorkspacePanel'
+import { ReviewManagementPanel } from '@/components/ReviewManagementPanel'
 import { ProductionPanel } from '@/components/ProductionPanels'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -11,6 +12,7 @@ import {
   ListTodo,
   MoreVertical,
   Sparkles,
+  Star,
   CheckCircle2,
   Play,
   Save,
@@ -55,7 +57,7 @@ export function ProjectPageView({
   onBack,
   onChangeStatus,
 }: ProjectPageViewProps) {
-  type ProjectTab = 'produccion' | 'materiales' | 'referencias' | 'tareas' | 'motions' | 'entrega' | 'publicacion'
+  type ProjectTab = 'produccion' | 'materiales' | 'referencias' | 'tareas' | 'motions' | 'entrega' | 'publicacion' | 'valoraciones'
   const [tab, setTab] = useState<ProjectTab>('produccion')
   const [motionsVisited, setMotionsVisited] = useState(false)
   const [youtubeTitle, setYoutubeTitle] = useState(projectFolder)
@@ -232,6 +234,7 @@ export function ProjectPageView({
           { id: 'motions', label: 'Motions', icon: Sparkles },
           { id: 'entrega', label: 'Entrega', icon: CheckCircle2 },
           { id: 'publicacion', label: 'Publicación', icon: ImageIcon },
+          { id: 'valoraciones', label: 'Valoraciones', icon: Star },
         ] as const).map(({ id, label, icon: Icon }) => (
           <Button key={id} size="sm" variant="ghost" aria-pressed={tab === id}
             className={'h-10 rounded-none border-b-2 px-3 ' + (tab === id ? 'border-primary text-primary' : 'border-transparent')}
@@ -245,6 +248,12 @@ export function ProjectPageView({
         <ProductionPanel key={projectPath} folder={clientFolder} project={projectFolder} status={status} section={tab === "entrega" ? "entrega" : "produccion"} onArchive={() => onChangeStatus("Terminado")} />
       </div>
       {motionsVisited && <div className={tab === "motions" ? "" : "hidden"}><MotionWorkspacePanel key={projectPath} folder={clientFolder} name={clientDisplayName} projects={[projectFolder]} projectFilter={projectFolder} refreshToken={refreshToken}/></div>}
+      {tab === 'valoraciones' && (
+        <ReviewManagementPanel
+          clientName={clientDisplayName}
+          projectTitle={savedTitle !== projectFolder ? savedTitle : projectDisplayName(projectFolder, clientDisplayName)}
+        />
+      )}
       {/* Título, Miniatura y Preview de YouTube */}
       <section id="video-publicacion" className={tab === "publicacion" ? "workspace-panel grid grid-cols-1 items-start gap-5 p-4 sm:p-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:grid-rows-[auto_1fr]" : "hidden"}>
         <div className="min-w-0 space-y-4 rounded-xl border border-line/[0.07] bg-inset p-4">

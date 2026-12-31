@@ -1,5 +1,6 @@
 import { ClientProfilePanel } from '@/components/ProductionPanels'
 import { MotionWorkspacePanel } from '@/components/MotionWorkspacePanel'
+import { ReviewManagementPanel } from '@/components/ReviewManagementPanel'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   CheckCircle2,
@@ -18,6 +19,7 @@ import {
   RotateCcw,
   Save,
   Sparkles,
+  Star,
   Trash2,
   Upload,
   Video,
@@ -497,6 +499,10 @@ export function ClientView({
             <Link2 className="h-3.5 w-3.5" />
             Ficha del cliente
           </TabsTrigger>
+          <TabsTrigger value="valoraciones">
+            <Star className="h-3.5 w-3.5" />
+            Valoraciones
+          </TabsTrigger>
           <TabsTrigger value="referencias">
             <ImageIcon className="h-3.5 w-3.5" />
             Referencias
@@ -967,6 +973,10 @@ export function ClientView({
             </div>
             <ClientProfilePanel key={client.folderName + "-profile"} folder={client.folderName} onChanged={onWorkspaceMutated} />
           </div>
+        </TabsContent>
+
+        <TabsContent value="valoraciones">
+          <ReviewManagementPanel key={client.folderName} clientName={client.displayName} />
         </TabsContent>
 
         {/* TAB: REFERENCIAS */}

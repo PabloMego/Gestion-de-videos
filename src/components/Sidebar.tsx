@@ -8,6 +8,7 @@ import {
   Plus,
   Search,
   Settings,
+  Star,
   Trash2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -23,7 +24,7 @@ import {
 import { cn } from '@/lib/utils'
 import type { ClientInfo } from '@/types/workspace'
 
-export type ActiveSection = 'home' | 'client' | 'library' | 'settings'
+export type ActiveSection = 'home' | 'client' | 'library' | 'settings' | 'ratings'
 
 interface SidebarProps {
   clients: ClientInfo[]
@@ -33,6 +34,7 @@ interface SidebarProps {
   onSelectClient: (folderName: string) => void
   onSelectLibrary: () => void
   onSelectSettings: () => void
+  onSelectRatings: () => void
   onCreateClientClick: () => void
   onOpenClientFolder: (client: ClientInfo) => void
   onRequestDeleteClient: (client: ClientInfo) => void
@@ -46,6 +48,7 @@ export function Sidebar({
   onSelectClient,
   onSelectLibrary,
   onSelectSettings,
+  onSelectRatings,
   onCreateClientClick,
   onOpenClientFolder,
   onRequestDeleteClient,
@@ -100,6 +103,16 @@ export function Sidebar({
           )}>
           <Library className="h-4 w-4 shrink-0" />
           {!collapsed && <span>Recursos</span>}
+        </button>
+
+        <button type="button" aria-label="Valoraciones" title="Valoraciones" onClick={onSelectRatings}
+          aria-current={activeSection === 'ratings' ? 'page' : undefined}
+          className={cn(
+            'flex h-10 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-ring',
+            activeSection === 'ratings' ? 'bg-primary/10 text-primary' : 'text-soft hover:bg-line/[0.04] hover:text-foreground'
+          )}>
+          <Star className="h-4 w-4 shrink-0" />
+          {!collapsed && <span>Valoraciones</span>}
         </button>
 
         <button

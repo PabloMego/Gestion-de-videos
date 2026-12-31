@@ -6,6 +6,7 @@ import { Sidebar, type ActiveSection } from '@/components/Sidebar'
 import { HomeView } from '@/components/views/HomeView'
 import { ClientView } from '@/components/views/ClientView'
 import { SettingsView } from '@/components/views/SettingsView'
+import { ReviewManagementPanel } from '@/components/ReviewManagementPanel'
 import { MaterialBrowser } from '@/components/MaterialBrowser'
 import { CreateClientDialog } from '@/components/modals/CreateClientDialog'
 import { ProjectContentDialog } from '@/components/modals/ProjectContentDialog'
@@ -134,6 +135,11 @@ export default function App() {
             setSelectedClientFolder(null)
           }}
           onSelectSettings={() => setSection('settings')}
+          onSelectRatings={() => {
+            setSection('ratings')
+            setSelectedClientFolder(null)
+            setRequestedProjectFolder(null)
+          }}
           onCreateClientClick={() => setCreateClientOpen(true)}
           onOpenClientFolder={(c) => window.konoApi.openInExplorer(c.path)}
           onRequestDeleteClient={(c) => setClientToDelete(c)}
@@ -205,6 +211,13 @@ export default function App() {
                     setRefreshToken((t) => t + 1)
                   }}
                 />
+              </motion.div>
+            )}
+            {section === 'ratings' && (
+              <motion.div key="ratings" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                transition={{ duration: 0.14 }} className="workspace-page max-w-[1320px] space-y-4">
+                <h1 className="workspace-heading">Valoraciones</h1>
+                <ReviewManagementPanel />
               </motion.div>
             )}
             {section === 'library' && (
